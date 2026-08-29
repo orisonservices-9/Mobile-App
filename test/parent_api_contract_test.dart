@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orison_parent_app/src/data/parent_api_contract.dart';
+import 'package:orison_parent_app/core/data/repositories/parent_api_contract.dart';
 
 void main() {
   test('parent API paths preserve child ownership scope', () {

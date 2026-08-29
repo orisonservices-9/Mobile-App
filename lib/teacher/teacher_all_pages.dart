@@ -1,0 +1,17 @@
+export 'package:orison_parent_app/teacher/home/teacher_home_shell.dart';
+export 'package:orison_parent_app/teacher/home/teacher_dashboard_page.dart';
+export 'package:orison_parent_app/teacher/classes/teacher_classes_page.dart';
+export 'package:orison_parent_app/teacher/tasks/teacher_tasks_page.dart';
+export 'package:orison_parent_app/teacher/more/teacher_more_page.dart';
+export 'package:orison_parent_app/teacher/attendance/teacher_attendance_page.dart';
+export 'package:orison_parent_app/teacher/homework/assign_homework_page.dart';
+export 'package:orison_parent_app/teacher/homework/teacher_homework_workspace_page.dart';
+export 'package:orison_parent_app/teacher/marks/teacher_marks_page.dart';
+export 'package:orison_parent_app/teacher/timetable/teacher_timetable_page.dart';
+export 'package:orison_parent_app/teacher/timetable/dynamic_teacher_timetable_page.dart';
+export 'package:orison_parent_app/teacher/student_insights/student_insights_page.dart';
+export 'package:orison_parent_app/teacher/student_insights/advanced_student_insights_page.dart';
+export 'package:orison_parent_app/teacher/lesson_plans/teacher_lesson_plans_page.dart';
+export 'package:orison_parent_app/teacher/leave/teacher_leave_page.dart';
+export 'package:orison_parent_app/teacher/notices/teacher_notices_page.dart';
+export 'package:orison_parent_app/teacher/settings/teacher_settings_page.dart';

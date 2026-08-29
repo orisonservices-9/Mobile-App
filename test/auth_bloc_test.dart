@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orison_parent_app/src/data/orison_repository.dart';
-import 'package:orison_parent_app/src/models/app_session.dart';
-import 'package:orison_parent_app/src/state/auth_bloc.dart';
+import 'package:orison_parent_app/core/data/repositories/orison_repository.dart';
+import 'package:orison_parent_app/shared/auth/models/app_session.dart';
+import 'package:orison_parent_app/shared/auth/bloc/auth_bloc.dart';
 
 void main() {
   test('valid demo credentials authenticate a parent', () async {

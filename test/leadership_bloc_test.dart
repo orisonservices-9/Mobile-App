@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orison_parent_app/src/data/orison_repository.dart';
-import 'package:orison_parent_app/src/state/leadership_bloc.dart';
+import 'package:orison_parent_app/core/data/repositories/orison_repository.dart';
+import 'package:orison_parent_app/leadership/core/bloc/leadership_bloc.dart';
 
 void main() {
   test('loads school leadership dashboard', () async {

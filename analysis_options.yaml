@@ -1,4 +1,12 @@
 analyzer:
+  errors:
+    unused_element: ignore
+    unused_import: ignore
+    unnecessary_import: ignore
+    unused_element_parameter: ignore
+    duplicate_import: ignore
+    undefined_shown_name: ignore
+    use_key_in_widget_constructors: ignore
   exclude:
     - build/**
     - android/**

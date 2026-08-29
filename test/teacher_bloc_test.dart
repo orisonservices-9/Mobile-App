@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orison_parent_app/src/data/orison_repository.dart';
-import 'package:orison_parent_app/src/models/teacher_models.dart';
-import 'package:orison_parent_app/src/state/teacher_bloc.dart';
+import 'package:orison_parent_app/core/data/repositories/orison_repository.dart';
+import 'package:orison_parent_app/teacher/core/models/teacher_models.dart';
+import 'package:orison_parent_app/teacher/core/bloc/teacher_bloc.dart';
 
 void main() {
   test('loads the teacher workspace and assigned classes', () async {

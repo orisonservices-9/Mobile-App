@@ -1,0 +1,18 @@
+export 'package:orison_parent_app/parent/home/home_shell.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/home/parent_home_screen.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/more/more_page.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/settings/settings_page.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/academics/academics_screen.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/profile/parent_profile_screen.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/fees/fees_page.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/attendance/attendance_page.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/homework/homework_page.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/timetable/timetable_page.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/transport/transport_page.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/notifications/notifications_page.dart' hide orisonRed, ink, canvas, money, shortDate, noticeCategoryStyle, noticeTimeLabel, NoticeDetailPage;
+export 'package:orison_parent_app/parent/leave/leave_page.dart' hide orisonRed, ink, canvas, money, shortDate, LeaveAttachmentField;
+export 'package:orison_parent_app/parent/exams/exams_page.dart' hide orisonRed, ink, canvas, money, shortDate, completedParentExams, upcomingParentExams;
+export 'package:orison_parent_app/parent/exam_comparison/exam_comparison_page.dart' hide orisonRed, ink, canvas, money, shortDate, completedParentExams, upcomingParentExams;
+export 'package:orison_parent_app/parent/hall_tickets/hall_tickets_page.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/parent/help_desk/help_desk_page.dart' hide orisonRed, ink, canvas, money, shortDate;
+export 'package:orison_parent_app/shared/widgets/parent_module_page.dart';
