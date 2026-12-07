@@ -12,6 +12,9 @@ sealed class ParentEvent extends Equatable {
 
 class ParentLoaded extends ParentEvent {}
 
+/// Pull-to-refresh: reload data without replacing the screen with a spinner.
+class ParentRefreshed extends ParentEvent {}
+
 class StudentSelected extends ParentEvent {
   const StudentSelected(this.index);
   final int index;
@@ -53,19 +56,21 @@ class FeePaymentRequested extends ParentEvent {
   List<Object?> get props => [feeId];
 }
 
-class FeePaymentProofSubmitted extends ParentEvent {
-  const FeePaymentProofSubmitted({
+class RazorpayPaymentVerified extends ParentEvent {
+  const RazorpayPaymentVerified({
     required this.feeId,
     required this.amount,
-    required this.transactionId,
-    required this.proofName,
+    required this.paymentId,
+    required this.orderId,
+    required this.signature,
   });
   final String feeId;
   final double amount;
-  final String transactionId;
-  final String proofName;
+  final String paymentId;
+  final String orderId;
+  final String signature;
   @override
-  List<Object?> get props => [feeId, amount, transactionId, proofName];
+  List<Object?> get props => [feeId, amount, paymentId, orderId, signature];
 }
 
 class HomeworkStatusChanged extends ParentEvent {
@@ -121,6 +126,34 @@ class HelpRequestSubmitted extends ParentEvent {
       ];
 }
 
+class ParentConsentDecided extends ParentEvent {
+  const ParentConsentDecided(this.consentId, this.decision);
+  final String consentId;
+  final String decision;
+  @override
+  List<Object?> get props => [consentId, decision];
+}
+
+class AuthorizedPickupAdded extends ParentEvent {
+  const AuthorizedPickupAdded(
+      {required this.name, required this.relation, required this.validUntil});
+  final String name;
+  final String relation;
+  final DateTime validUntil;
+  @override
+  List<Object?> get props => [name, relation, validUntil];
+}
+
+class ParentMessageSent extends ParentEvent {
+  const ParentMessageSent(
+      {required this.department, required this.subject, required this.message});
+  final String department;
+  final String subject;
+  final String message;
+  @override
+  List<Object?> get props => [department, subject, message];
+}
+
 sealed class ParentState extends Equatable {
   const ParentState();
   @override
@@ -163,6 +196,20 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
         emit(const ParentFailure('Unable to load parent information.'));
       }
     });
+    on<ParentRefreshed>((event, emit) async {
+      final current = state;
+      try {
+        final data = await repository.loadParentHome();
+        emit(current is ParentReady
+            ? current.copyWith(data: data)
+            : ParentReady(data));
+      } catch (_) {
+        if (current is ParentReady) {
+          emit(current.copyWith(
+              message: 'Could not refresh. Check your connection.'));
+        }
+      }
+    });
     on<StudentSelected>((event, emit) {
       final s = state;
       if (s is ParentReady) emit(s.copyWith(selectedStudent: event.index));
@@ -181,7 +228,11 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
               leaveRequests: s.data.leaveRequests,
               helpRequests: s.data.helpRequests,
               notices: s.data.notices,
-              profile: profile),
+              profile: profile,
+              consents: s.data.consents,
+              pickupPeople: s.data.pickupPeople,
+              conversations: s.data.conversations,
+              calendarItems: s.data.calendarItems),
           message: 'Profile and preferences updated'));
     });
     on<LeaveSubmitted>((event, emit) async {
@@ -206,6 +257,10 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
           helpRequests: s.data.helpRequests,
           notices: s.data.notices,
           profile: s.data.profile,
+          consents: s.data.consents,
+          pickupPeople: s.data.pickupPeople,
+          conversations: s.data.conversations,
+          calendarItems: s.data.calendarItems,
         ),
         message: 'Leave request submitted for school approval',
       ));
@@ -216,14 +271,15 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
       await repository.initiateFeePayment(event.feeId);
       emit(s.copyWith(message: 'Payment request started'));
     });
-    on<FeePaymentProofSubmitted>((event, emit) async {
+    on<RazorpayPaymentVerified>((event, emit) async {
       final s = state;
       if (s is! ParentReady) return;
-      final verified = await repository.submitFeePaymentProof(
+      final verified = await repository.verifyRazorpayPayment(
         feeId: event.feeId,
         amount: event.amount,
-        transactionId: event.transactionId,
-        proofName: event.proofName,
+        paymentId: event.paymentId,
+        orderId: event.orderId,
+        signature: event.signature,
       );
       if (!verified) {
         emit(s.copyWith(message: 'Payment details could not be verified'));
@@ -237,7 +293,7 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
         return fee.copyWith(
           paidAmount: paidAmount,
           status: paidAmount >= fee.amount ? 'Paid' : 'Partially paid',
-          transactionId: event.transactionId,
+          transactionId: event.paymentId,
           paidOn: DateTime.now(),
           receiptAmount: event.amount,
         );
@@ -253,6 +309,10 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
           helpRequests: s.data.helpRequests,
           notices: s.data.notices,
           profile: s.data.profile,
+          consents: s.data.consents,
+          pickupPeople: s.data.pickupPeople,
+          conversations: s.data.conversations,
+          calendarItems: s.data.calendarItems,
         ),
         message: 'Payment verified and fee status updated',
       ));
@@ -287,6 +347,10 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
           helpRequests: s.data.helpRequests,
           notices: s.data.notices,
           profile: s.data.profile,
+          consents: s.data.consents,
+          pickupPeople: s.data.pickupPeople,
+          conversations: s.data.conversations,
+          calendarItems: s.data.calendarItems,
         ),
         message: event.completed
             ? 'Homework marked as done and shared with school'
@@ -315,6 +379,10 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
           helpRequests: s.data.helpRequests,
           notices: notices,
           profile: s.data.profile,
+          consents: s.data.consents,
+          pickupPeople: s.data.pickupPeople,
+          conversations: s.data.conversations,
+          calendarItems: s.data.calendarItems,
         ),
       ));
     });
@@ -344,11 +412,54 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
           helpRequests: [request, ...s.data.helpRequests],
           notices: s.data.notices,
           profile: s.data.profile,
+          consents: s.data.consents,
+          pickupPeople: s.data.pickupPeople,
+          conversations: s.data.conversations,
+          calendarItems: s.data.calendarItems,
         ),
         message: event.kind == 'School callback'
             ? 'School callback request submitted'
             : 'Orison app support ticket raised',
       ));
+    });
+    on<ParentConsentDecided>((event, emit) async {
+      final s = state;
+      if (s is! ParentReady) return;
+      final updated =
+          await repository.decideParentConsent(event.consentId, event.decision);
+      emit(s.copyWith(
+        data: s.data.copyWith(
+            consents: s.data.consents
+                .map((item) => item.id == updated.id ? updated : item)
+                .toList()),
+        message:
+            'Consent ${event.decision.toLowerCase()} and recorded with your identity',
+      ));
+    });
+    on<AuthorizedPickupAdded>((event, emit) async {
+      final s = state;
+      if (s is! ParentReady) return;
+      final person = await repository.addAuthorizedPickup(
+          studentId: s.student.id,
+          name: event.name,
+          relation: event.relation,
+          validUntil: event.validUntil);
+      emit(s.copyWith(
+          data: s.data.copyWith(pickupPeople: [...s.data.pickupPeople, person]),
+          message: 'Pickup person sent for school verification'));
+    });
+    on<ParentMessageSent>((event, emit) async {
+      final s = state;
+      if (s is! ParentReady) return;
+      final conversation = await repository.sendParentMessage(
+          studentId: s.student.id,
+          department: event.department,
+          subject: event.subject,
+          message: event.message);
+      emit(s.copyWith(
+          data: s.data
+              .copyWith(conversations: [conversation, ...s.data.conversations]),
+          message: 'Message sent to ${event.department}'));
     });
   }
   final OrisonRepository repository;

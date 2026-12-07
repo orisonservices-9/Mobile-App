@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
+import '../school_brand.dart';
+import '../look.dart';
+import '../l10n/strings.dart';
+import '../widgets/session_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../state/auth_bloc.dart';
 import '../state/parent_bloc.dart';
 import 'parent_pages.dart';
+import 'parent_control_pages.dart';
+import 'connected_workflows.dart';
+import 'parent_school_services.dart';
+import '../widgets/app_preferences_section.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -35,7 +43,7 @@ class _HomeShellState extends State<HomeShell> {
               TextButton(
                   onPressed: () =>
                       context.read<ParentBloc>().add(ParentLoaded()),
-                  child: const Text('Retry'))
+                  child: Text(tr('Retry')))
             ])));
           }
           final ready = state as ParentReady;
@@ -51,6 +59,38 @@ class _HomeShellState extends State<HomeShell> {
                   style: TextStyle(
                       fontWeight: FontWeight.w900, letterSpacing: 1.5)),
               actions: [
+                PopupMenuButton<int>(
+                  tooltip: tr('Switch child'),
+                  icon: const Icon(Icons.switch_account_rounded),
+                  onSelected: (value) =>
+                      context.read<ParentBloc>().add(StudentSelected(value)),
+                  itemBuilder: (_) => ready.data.students
+                      .asMap()
+                      .entries
+                      .map((entry) => PopupMenuItem(
+                            value: entry.key,
+                            child: Row(children: [
+                              Icon(
+                                  entry.key == ready.selectedStudent
+                                      ? Icons.check_circle_rounded
+                                      : Icons.person_outline_rounded,
+                                  color: entry.key == ready.selectedStudent
+                                      ? const Color(0xFF07966C)
+                                      : null),
+                              const SizedBox(width: 9),
+                              Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(entry.value.name,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w800)),
+                                    Text(entry.value.className,
+                                        style: const TextStyle(fontSize: 12)),
+                                  ]),
+                            ]),
+                          ))
+                      .toList(),
+                ),
                 IconButton(
                     tooltip: 'School notices',
                     onPressed: () => Navigator.push(
@@ -62,7 +102,7 @@ class _HomeShellState extends State<HomeShell> {
                             '${ready.data.notices.where((e) => e.unread).length}'),
                         child: const Icon(Icons.notifications_none_rounded))),
                 IconButton(
-                  tooltip: 'Settings',
+                  tooltip: tr('Settings'),
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const SettingsPage()),
@@ -72,27 +112,36 @@ class _HomeShellState extends State<HomeShell> {
                 const SizedBox(width: 6)
               ],
             ),
-            body: IndexedStack(index: index, children: pages),
+            body: RefreshIndicator(
+              onRefresh: () async {
+                final bloc = context.read<ParentBloc>();
+                bloc.add(ParentRefreshed());
+                await bloc.stream.firstWhere((s) => s is ParentReady).timeout(
+                    const Duration(seconds: 6),
+                    onTimeout: () => bloc.state);
+              },
+              child: IndexedStack(index: index, children: pages),
+            ),
             bottomNavigationBar: NavigationBar(
               selectedIndex: index,
               onDestinationSelected: (value) => setState(() => index = value),
-              destinations: const [
+              destinations: [
                 NavigationDestination(
                     icon: Icon(Icons.home_outlined),
                     selectedIcon: Icon(Icons.home),
-                    label: 'Home'),
+                    label: tr('Home')),
                 NavigationDestination(
                     icon: Icon(Icons.school_outlined),
                     selectedIcon: Icon(Icons.school),
-                    label: 'Academics'),
+                    label: tr('Academics')),
                 NavigationDestination(
                     icon: Icon(Icons.account_balance_wallet_outlined),
                     selectedIcon: Icon(Icons.account_balance_wallet),
-                    label: 'Fees'),
+                    label: tr('Fees')),
                 NavigationDestination(
                     icon: Icon(Icons.grid_view_outlined),
                     selectedIcon: Icon(Icons.grid_view),
-                    label: 'More'),
+                    label: tr('More')),
               ],
             ),
           );
@@ -110,42 +159,80 @@ class MorePage extends StatelessWidget {
         ready.data.homework.where((item) => !item.completed).length;
     final unread = ready.data.notices.where((item) => item.unread).length;
     final learning = <_MoreService>[
-      const _MoreService(
+      _MoreService(
           Icons.school_rounded,
-          'Academics',
-          'Performance & insights',
+          tr('Academics'),
+          tr('Performance & insights'),
           Color(0xFF3157C8),
-          _MoreModulePage(title: 'Academics', child: AcademicsPage())),
-      const _MoreService(Icons.fact_check_rounded, 'Attendance',
-          'Calendar & trends', Color(0xFF07966C), AttendancePage()),
-      const _MoreService(Icons.edit_note_rounded, 'Homework',
-          'Track work status', Color(0xFF5B52D9), HomeworkPage()),
-      const _MoreService(Icons.calendar_month_rounded, 'Timetable',
-          'Daily class plan', Color(0xFFDB2777), TimetablePage()),
-      const _MoreService(Icons.assignment_rounded, 'Exams',
-          'Schedule & results', Color(0xFFE56B38), ExamsPage()),
-      const _MoreService(Icons.compare_arrows_rounded, 'Compare exams',
-          'Progress comparison', Color(0xFF7C3AED), ExamComparisonPage()),
+          _MoreModulePage(title: tr('Academics'), child: AcademicsPage())),
+      _MoreService(Icons.fact_check_rounded, tr('Attendance'),
+          tr('Calendar & trends'), Color(0xFF07966C), AttendancePage()),
+      _MoreService(Icons.edit_note_rounded, tr('Homework'),
+          tr('Track work status'), Color(0xFF5B52D9), HomeworkPage()),
+      _MoreService(
+          Icons.menu_book_rounded,
+          tr('Class diary'),
+          tr('What was taught today'),
+          Color(0xFF087E8B),
+          ParentClassDiaryPage()),
+      _MoreService(Icons.calendar_month_rounded, tr('Timetable'),
+          tr('Daily class plan'), Color(0xFFDB2777), TimetablePage()),
+      _MoreService(Icons.assignment_rounded, tr('Exams'),
+          tr('Schedule & results'), Color(0xFFE56B38), ExamsPage()),
+      _MoreService(Icons.compare_arrows_rounded, tr('Compare exams'),
+          tr('Progress comparison'), Color(0xFF7C3AED), ExamComparisonPage()),
     ];
     final services = <_MoreService>[
-      const _MoreService(Icons.badge_rounded, 'Hall tickets',
-          'Current & previous', Color(0xFF0891B2), HallTicketsPage()),
-      const _MoreService(
+      _MoreService(
+          Icons.task_alt_rounded,
+          tr('Action required'),
+          tr('Everything due in one place'),
+          SchoolBrand.primary,
+          ParentActionCenterPage()),
+      _MoreService(
+          Icons.event_rounded,
+          tr('School calendar'),
+          tr('Exams, fees, PTMs & events'),
+          Color(0xFF2563EB),
+          ParentSchoolCalendarPage()),
+      _MoreService(
+          Icons.groups_rounded,
+          tr('Book PTM slot'),
+          tr('Meet your child\'s teachers'),
+          const Color(0xFF8A43C6),
+          ParentPtmBookingPage(
+              parentName: ready.data.profile.name,
+              studentName: ready.student.name)),
+      _MoreService(
+          Icons.health_and_safety_rounded,
+          tr('Consent & safety'),
+          tr('Pickup, medical & permissions'),
+          Color(0xFF059669),
+          ParentConsentSafetyPage()),
+      _MoreService(
+          Icons.forum_rounded,
+          tr('Contact school'),
+          tr('Secure department messages'),
+          Color(0xFF7C3AED),
+          ParentCommunicationPage()),
+      _MoreService(Icons.badge_rounded, tr('Hall tickets'),
+          tr('Current & previous'), Color(0xFF0891B2), HallTicketsPage()),
+      _MoreService(
           Icons.account_balance_wallet_rounded,
-          'Fees',
-          'Payments & receipts',
-          Color(0xFFC4141B),
-          _MoreModulePage(title: 'Fees', child: FeesPage())),
-      const _MoreService(Icons.medical_information_rounded, 'Apply leave',
-          'Requests & status', Color(0xFF0D9488), LeavePage()),
-      const _MoreService(Icons.directions_bus_filled_rounded, 'Transport',
-          'Live bus & route', Color(0xFFF59E0B), TransportPage()),
-      const _MoreService(Icons.notifications_active_rounded, 'Notices',
-          'School announcements', Color(0xFFDC4764), NotificationsPage()),
-      const _MoreService(Icons.support_agent_rounded, 'Help desk',
-          'School & app support', Color(0xFF475569), HelpDeskPage()),
-      const _MoreService(Icons.person_rounded, 'Parent profile',
-          'Contact & children', Color(0xFF8A43C6), ProfilePage()),
+          tr('Fees'),
+          tr('Payments & receipts'),
+          SchoolBrand.primary,
+          _MoreModulePage(title: tr('Fees'), child: FeesPage())),
+      _MoreService(Icons.medical_information_rounded, tr('Apply leave'),
+          tr('Requests & status'), Color(0xFF0D9488), LeavePage()),
+      _MoreService(Icons.directions_bus_filled_rounded, tr('Transport'),
+          tr('Live bus & route'), Color(0xFFF59E0B), TransportPage()),
+      _MoreService(Icons.notifications_active_rounded, tr('Notices'),
+          tr('School announcements'), Color(0xFFDC4764), NotificationsPage()),
+      _MoreService(Icons.support_agent_rounded, tr('Help desk'),
+          tr('School & app support'), Color(0xFF475569), HelpDeskPage()),
+      _MoreService(Icons.person_rounded, tr('Parent profile'),
+          tr('Contact & children'), Color(0xFF8A43C6), ProfilePage()),
     ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 34),
@@ -157,19 +244,41 @@ class MorePage extends StatelessWidget {
           unreadNotices: unread,
         ),
         const SizedBox(height: 23),
-        const _MoreSectionHeader(
-          title: 'Learning & progress',
-          subtitle: 'Everything related to your child’s academics',
+        _MoreSectionHeader(
+          title: tr('Learning & progress'),
+          subtitle: tr('Everything related to your child’s academics'),
         ),
         const SizedBox(height: 11),
         _MoreServicesGrid(items: learning),
         const SizedBox(height: 23),
-        const _MoreSectionHeader(
-          title: 'Parent services',
-          subtitle: 'Requests, payments, travel and communication',
+        _MoreSectionHeader(
+          title: tr('Parent services'),
+          subtitle: tr('Requests, payments, travel and communication'),
         ),
         const SizedBox(height: 11),
         _MoreServicesGrid(items: services),
+        const SizedBox(height: 23),
+        _MoreSectionHeader(
+          title: tr('School services'),
+          subtitle: tr('APAAR ID, ID card, certificates, library, hostel and more'),
+        ),
+        const SizedBox(height: 11),
+        _MoreServicesGrid(items: [
+          _MoreService(Icons.badge_rounded, tr('APAAR ID'), tr('Student ID & consent'),
+              SchoolBrand.primary, ParentApaarPage(student: ready.student)),
+          _MoreService(Icons.contact_page_rounded, tr('Digital ID card'), tr('Show at gate & library'),
+              const Color(0xFF7C3AED), ParentIdCardPage(student: ready.student, parentMobile: ready.data.profile.mobile)),
+          _MoreService(Icons.workspace_premium_rounded, tr('Certificates'), tr('Bonafide, TC, study'),
+              const Color(0xFF0D9488), const ParentCertificatesPage()),
+          _MoreService(Icons.local_library_rounded, tr('Library'), tr('Books & due dates'),
+              const Color(0xFF2563EB), const ParentLibraryPage()),
+          _MoreService(Icons.bed_rounded, tr('Hostel'), tr('Room, warden & outpass'),
+              const Color(0xFFDB2777), const ParentHostelPage()),
+          _MoreService(Icons.photo_library_rounded, tr('Events & gallery'), tr('Upcoming events & photos'),
+              const Color(0xFFF59E0B), const ParentGalleryPage()),
+          _MoreService(Icons.rate_review_rounded, tr('Surveys & feedback'), tr('Share your opinion'),
+              const Color(0xFF059669), const ParentSurveysPage()),
+        ]),
         const SizedBox(height: 18),
         InkWell(
           onTap: () => Navigator.push(
@@ -183,7 +292,7 @@ class MorePage extends StatelessWidget {
               color: const Color(0xFF20232B),
               borderRadius: BorderRadius.circular(19),
             ),
-            child: const Row(children: [
+            child: Row(children: [
               CircleAvatar(
                 backgroundColor: Colors.white12,
                 child: Icon(Icons.settings_rounded, color: Colors.white),
@@ -193,14 +302,15 @@ class MorePage extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('App & account settings',
+                      Text(tr('App & account settings'),
                           style: TextStyle(
                               color: Colors.white,
                               fontSize: 13,
                               fontWeight: FontWeight.w800)),
                       SizedBox(height: 2),
                       Text('Preferences, privacy, support and logout',
-                          style: TextStyle(color: Colors.white54, fontSize: 9)),
+                          style:
+                              TextStyle(color: Colors.white54, fontSize: 11.5)),
                     ]),
               ),
               Icon(Icons.arrow_forward_rounded,
@@ -254,11 +364,11 @@ class _MoreHero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF1C1B28), Color(0xFF3A294E), Color(0xFF7D2944)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(27),
           boxShadow: [
             BoxShadow(
@@ -287,7 +397,7 @@ class _MoreHero extends StatelessWidget {
                     const Text('PARENT SERVICE CENTER',
                         style: TextStyle(
                             color: Colors.white54,
-                            fontSize: 9,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1)),
                     const SizedBox(height: 3),
@@ -337,7 +447,7 @@ class _MoreHeroMetric extends StatelessWidget {
             Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white54, fontSize: 8)),
+                style: const TextStyle(color: Colors.white54, fontSize: 11)),
           ]),
         ),
       );
@@ -358,7 +468,7 @@ class _MoreSectionHeader extends StatelessWidget {
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 2),
           Text(subtitle,
-              style: const TextStyle(color: Color(0xFF64748B), fontSize: 10)),
+              style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
         ],
       );
 }
@@ -377,7 +487,8 @@ class _MoreServicesGrid extends StatelessWidget {
           crossAxisCount: 2,
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
-          childAspectRatio: 1.72,
+          // Fixed, compact height that still fits a two-line title at larger text sizes
+          mainAxisExtent: 92,
         ),
         itemBuilder: (context, index) {
           final item = items[index];
@@ -418,17 +529,17 @@ class _MoreServicesGrid extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 3),
-                      Text(item.subtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
+                              fontSize: 12.5, height: 1.15, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 2),
+                      Text(item.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
                               color: Color(0xFF7B8796),
-                              fontSize: 8,
+                              fontSize: 11,
                               height: 1.25)),
                     ],
                   ),
@@ -484,9 +595,9 @@ class _SettingsPageState extends State<SettingsPage> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
-              child: Text('Preferred language',
+              child: Text(tr('Preferred language'),
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
             ),
             const SizedBox(height: 10),
@@ -495,7 +606,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   backgroundColor: language == preferredLanguage
-                      ? const Color(0xFFC4141B)
+                      ? SchoolBrand.primary
                       : const Color(0xFFF1F2F4),
                   child: Icon(Icons.translate_rounded,
                       color: language == preferredLanguage
@@ -505,8 +616,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: Text(language,
                     style: const TextStyle(fontWeight: FontWeight.w800)),
                 trailing: language == preferredLanguage
-                    ? const Icon(Icons.check_circle_rounded,
-                        color: Color(0xFFC4141B))
+                    ? Icon(Icons.check_circle_rounded,
+                        color: SchoolBrand.primary)
                     : null,
                 onTap: () => Navigator.pop(context, language),
               ),
@@ -533,11 +644,11 @@ class _SettingsPageState extends State<SettingsPage> {
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: const Color(0xFFC4141B).withValues(alpha: .09),
+                color: SchoolBrand.primary.withValues(alpha: .09),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Icon(Icons.shield_outlined,
-                  color: Color(0xFFC4141B), size: 26),
+              child: Icon(Icons.shield_outlined,
+                  color: SchoolBrand.primary, size: 26),
             ),
             const SizedBox(height: 13),
             Text(title,
@@ -548,7 +659,7 @@ class _SettingsPageState extends State<SettingsPage> {
             Text(body,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    color: Color(0xFF64748B), fontSize: 11, height: 1.55)),
+                    color: Color(0xFF64748B), fontSize: 12.5, height: 1.55)),
             const SizedBox(height: 17),
             SizedBox(
               width: double.infinity,
@@ -572,35 +683,35 @@ class _SettingsPageState extends State<SettingsPage> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 28,
               backgroundColor: Color(0xFFFFECEC),
               child: Icon(Icons.logout_rounded,
-                  color: Color(0xFFC4141B), size: 27),
+                  color: SchoolBrand.primary, size: 27),
             ),
             const SizedBox(height: 13),
-            const Text('Log out of Orison?',
+            Text(tr('Log out of Orison?'),
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
             const Text(
               'You will need your registered mobile number and OTP to sign in again.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  color: Color(0xFF64748B), fontSize: 11, height: 1.45),
+                  color: Color(0xFF64748B), fontSize: 12.5, height: 1.45),
             ),
             const SizedBox(height: 18),
             Row(children: [
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Stay logged in'),
+                  child: Text(tr('Stay logged in')),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Log out'),
+                  child: Text(tr('Log out')),
                 ),
               ),
             ]),
@@ -609,7 +720,9 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     if (logout == true && mounted) {
-      context.read<AuthBloc>().add(SignedOut());
+      final auth = context.read<AuthBloc>();
+      closeAllPages(context);
+      auth.add(SignedOut());
     }
   }
 
@@ -622,22 +735,23 @@ class _SettingsPageState extends State<SettingsPage> {
         : profile.mobile;
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(tr('Settings'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 34),
         children: [
+          const AppPreferencesSection(),
           Container(
             padding: const EdgeInsets.all(19),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF1B1C22), Color(0xFF4A2229)],
-              ),
+                colors: [Color(0xFF1E1B4B), Color(0xFF3730A3)],
+              ))),
               borderRadius: BorderRadius.circular(25),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF3A2227).withValues(alpha: .2),
+                  color: const Color(0xFF312E81).withValues(alpha: .2),
                   blurRadius: 21,
                   offset: const Offset(0, 10),
                 ),
@@ -673,13 +787,13 @@ class _SettingsPageState extends State<SettingsPage> {
                       const SizedBox(height: 3),
                       Text('${profile.relationship} · $mobile',
                           style: const TextStyle(
-                              color: Colors.white60, fontSize: 10)),
+                              color: Colors.white60, fontSize: 12)),
                       const SizedBox(height: 7),
                       Text('Viewing ${ready.student.name}',
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               color: Color(0xFFFFC4C8),
-                              fontSize: 9,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700)),
                     ]),
               ),
@@ -698,15 +812,15 @@ class _SettingsPageState extends State<SettingsPage> {
             _SettingsAction(
               icon: Icons.person_outline_rounded,
               color: const Color(0xFF8A43C6),
-              title: 'Parent profile',
-              subtitle: 'Personal, contact and emergency details',
+              title: tr('Parent profile'),
+              subtitle: tr('Personal, contact and emergency details'),
               onTap: () => Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const ProfilePage())),
             ),
             _SettingsAction(
               icon: Icons.family_restroom_rounded,
               color: const Color(0xFF3157C8),
-              title: 'Linked children',
+              title: tr('Linked children'),
               subtitle: '${ready.data.students.length} students connected',
               onTap: () => Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const ProfilePage())),
@@ -717,21 +831,10 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 9),
           _SettingsPanel(children: [
             _SettingsSwitch(
-              icon: Icons.notifications_active_outlined,
-              color: const Color(0xFFC4141B),
-              title: 'App notifications',
-              subtitle: 'Attendance, notices and school alerts',
-              value: pushNotifications,
-              onChanged: (value) {
-                setState(() => pushNotifications = value);
-                _persistPreferences();
-              },
-            ),
-            _SettingsSwitch(
               icon: Icons.chat_outlined,
               color: const Color(0xFF07966C),
-              title: 'WhatsApp updates',
-              subtitle: 'Fee reminders and urgent messages',
+              title: tr('WhatsApp updates'),
+              subtitle: tr('Fee reminders and urgent messages'),
               value: whatsAppUpdates,
               onChanged: (value) {
                 setState(() => whatsAppUpdates = value);
@@ -741,8 +844,8 @@ class _SettingsPageState extends State<SettingsPage> {
             _SettingsSwitch(
               icon: Icons.alternate_email_rounded,
               color: const Color(0xFF3157C8),
-              title: 'Email updates',
-              subtitle: 'Reports, receipts and newsletters',
+              title: tr('Email updates'),
+              subtitle: tr('Reports, receipts and newsletters'),
               value: emailUpdates,
               onChanged: (value) {
                 setState(() => emailUpdates = value);
@@ -765,7 +868,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _SettingsAction(
               icon: Icons.support_agent_rounded,
               color: const Color(0xFF475569),
-              title: 'Help desk',
+              title: tr('Help desk'),
               subtitle: 'School callback or Orison app support',
               onTap: () => Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const HelpDeskPage())),
@@ -773,10 +876,10 @@ class _SettingsPageState extends State<SettingsPage> {
             _SettingsAction(
               icon: Icons.shield_outlined,
               color: const Color(0xFF07966C),
-              title: 'Privacy & data',
+              title: tr('Privacy & data'),
               subtitle: 'How parent and student information is protected',
               onTap: () => _showInformation(
-                title: 'Privacy & data',
+                title: tr('Privacy & data'),
                 body:
                     'Your parent and student information is used only to provide authorized school services. Payment proofs, contact details and academic records remain linked to your verified family account.',
               ),
@@ -797,7 +900,7 @@ class _SettingsPageState extends State<SettingsPage> {
           OutlinedButton.icon(
             onPressed: _confirmLogout,
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFC4141B),
+              foregroundColor: SchoolBrand.primary,
               side: const BorderSide(color: Color(0xFFF0B6B9)),
               minimumSize: const Size.fromHeight(52),
               shape: RoundedRectangleBorder(
@@ -812,7 +915,7 @@ class _SettingsPageState extends State<SettingsPage> {
               textAlign: TextAlign.center,
               style: TextStyle(
                   color: Color(0xFF94A3B8),
-                  fontSize: 8,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: .8)),
         ],
@@ -885,11 +988,11 @@ class _SettingsAction extends StatelessWidget {
           child: Icon(icon, color: color, size: 20),
         ),
         title: Text(title,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
         subtitle: Text(subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFF7B8796), fontSize: 9)),
+            style: const TextStyle(color: Color(0xFF7B8796), fontSize: 11.5)),
         trailing: value == null
             ? const Icon(Icons.chevron_right_rounded,
                 color: Color(0xFF94A3B8), size: 19)
@@ -897,7 +1000,7 @@ class _SettingsAction extends StatelessWidget {
                 Text(value!,
                     style: TextStyle(
                         color: color,
-                        fontSize: 9,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w800)),
                 const SizedBox(width: 2),
                 const Icon(Icons.chevron_right_rounded,
@@ -937,11 +1040,11 @@ class _SettingsSwitch extends StatelessWidget {
           child: Icon(icon, color: color, size: 20),
         ),
         title: Text(title,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
         subtitle: Text(subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFF7B8796), fontSize: 9)),
+            style: const TextStyle(color: Color(0xFF7B8796), fontSize: 11.5)),
         trailing: Switch.adaptive(value: value, onChanged: onChanged),
       );
 }

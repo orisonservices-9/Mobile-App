@@ -1,19 +1,25 @@
 import 'dart:async';
+import '../school_brand.dart';
+import '../look.dart';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
+import '../widgets/session_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 
+import '../data/orison_repository.dart';
 import '../models/models.dart';
 import '../state/parent_bloc.dart';
 import '../theme.dart';
+import 'parent_control_pages.dart';
+import 'connected_workflows.dart';
 
 final money =
     NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
@@ -30,11 +36,11 @@ class DashboardPage extends StatelessWidget {
       const SizedBox(height: 16),
       _PremiumStudentCard(data: data, student: student),
       const SizedBox(height: 24),
-      const _Heading('Quick access'),
+      _Heading(tr('Quick access')),
       const SizedBox(height: 12),
       const _ParentServicesGrid(),
       const SizedBox(height: 22),
-      const _Heading('Today at school'),
+      _Heading(tr('Today at school')),
       const SizedBox(height: 10),
       _PremiumTodayCard(
         pendingHomework:
@@ -42,13 +48,13 @@ class DashboardPage extends StatelessWidget {
       ),
       const SizedBox(height: 18),
       Row(children: [
-        const Expanded(child: _Heading('Latest notice')),
+        Expanded(child: _Heading(tr('Latest notice'))),
         TextButton(
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const NotificationsPage()),
           ),
-          child: const Text('View all'),
+          child: Text(tr('View all')),
         ),
       ]),
       const SizedBox(height: 6),
@@ -65,11 +71,11 @@ class _PremiumTodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF111827), Color(0xFF203E67), Color(0xFF176B75)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(27),
           boxShadow: [
             BoxShadow(
@@ -99,7 +105,7 @@ class _PremiumTodayCard extends StatelessWidget {
                     Text('NEXT PERIOD',
                         style: TextStyle(
                             color: Color(0xFF9AF3DC),
-                            fontSize: 8,
+                            fontSize: 11,
                             fontWeight: FontWeight.w900,
                             letterSpacing: .7)),
                   ]),
@@ -107,7 +113,7 @@ class _PremiumTodayCard extends StatelessWidget {
                 const Spacer(),
                 Text(DateFormat('EEE, dd MMM').format(DateTime.now()),
                     style:
-                        const TextStyle(color: Colors.white60, fontSize: 10)),
+                        const TextStyle(color: Colors.white60, fontSize: 12)),
               ]),
               const SizedBox(height: 17),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -136,7 +142,7 @@ class _PremiumTodayCard extends StatelessWidget {
                       SizedBox(height: 4),
                       Text('Mrs. R. Rao  ·  Period 3',
                           style:
-                              TextStyle(color: Colors.white60, fontSize: 10)),
+                              TextStyle(color: Colors.white60, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -154,7 +160,7 @@ class _PremiumTodayCard extends StatelessWidget {
                             fontSize: 14,
                             fontWeight: FontWeight.w900)),
                     Text('AM',
-                        style: TextStyle(color: Colors.white54, fontSize: 8)),
+                        style: TextStyle(color: Colors.white54, fontSize: 11)),
                   ]),
                 ),
               ]),
@@ -193,7 +199,7 @@ class _PremiumTodayCard extends StatelessWidget {
                   '$pendingHomework homework ${pendingHomework == 1 ? 'task' : 'tasks'} pending today',
                   style: const TextStyle(
                     color: Colors.white70,
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -208,7 +214,7 @@ class _PremiumTodayCard extends StatelessWidget {
                 iconAlignment: IconAlignment.end,
                 label: const Text('Full day',
                     style:
-                        TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
               ),
             ]),
           ),
@@ -237,7 +243,7 @@ class _TodayMeta extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                     color: Colors.white70,
-                    fontSize: 9,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700)),
           ),
         ]),
@@ -305,7 +311,7 @@ class _LatestNoticeSpotlight extends StatelessWidget {
                         Text(notice.category.toUpperCase(),
                             style: TextStyle(
                                 color: color,
-                                fontSize: 8,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: .7)),
                         if (notice.priority == 'Urgent') ...[
@@ -320,7 +326,7 @@ class _LatestNoticeSpotlight extends StatelessWidget {
                             child: const Text('URGENT',
                                 style: TextStyle(
                                     color: Color(0xFFD14A45),
-                                    fontSize: 7,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w900)),
                           ),
                         ],
@@ -328,7 +334,7 @@ class _LatestNoticeSpotlight extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(_noticeTimeLabel(notice.time),
                           style: const TextStyle(
-                              color: Color(0xFF94A3B8), fontSize: 9)),
+                              color: Color(0xFF94A3B8), fontSize: 11.5)),
                     ]),
               ),
               if (notice.unread)
@@ -357,7 +363,7 @@ class _LatestNoticeSpotlight extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    color: Color(0xFF64748B), fontSize: 10, height: 1.45)),
+                    color: Color(0xFF64748B), fontSize: 12, height: 1.45)),
             const SizedBox(height: 13),
             Row(children: [
               const Icon(Icons.account_balance_outlined,
@@ -368,7 +374,7 @@ class _LatestNoticeSpotlight extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         color: Color(0xFF64748B),
-                        fontSize: 9,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700)),
               ),
               if (notice.attachmentName != null) ...[
@@ -378,7 +384,9 @@ class _LatestNoticeSpotlight extends StatelessWidget {
               ],
               Text('Read notice',
                   style: TextStyle(
-                      color: color, fontSize: 9, fontWeight: FontWeight.w900)),
+                      color: color,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w900)),
               const SizedBox(width: 3),
               Icon(Icons.arrow_forward_rounded, color: color, size: 15),
             ]),
@@ -395,29 +403,53 @@ class _ParentServicesGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = <_ParentService>[
+      _ParentService(
+        label: tr('Action required'),
+        icon: Icons.task_alt_rounded,
+        color: SchoolBrand.primary,
+        page: ParentActionCenterPage(),
+      ),
+      const _ParentService(
+        label: 'Calendar',
+        icon: Icons.event_rounded,
+        color: Color(0xFF2563EB),
+        page: ParentSchoolCalendarPage(),
+      ),
+      _ParentService(
+        label: tr('Consent & safety'),
+        icon: Icons.health_and_safety_rounded,
+        color: Color(0xFF059669),
+        page: ParentConsentSafetyPage(),
+      ),
+      _ParentService(
+        label: tr('Contact school'),
+        icon: Icons.forum_rounded,
+        color: Color(0xFF7C3AED),
+        page: ParentCommunicationPage(),
+      ),
       const _ParentService(
         label: 'Profile',
         icon: Icons.person_rounded,
         color: Color(0xFF7C3AED),
         page: ProfilePage(),
       ),
-      const _ParentService(
-        label: 'Attendance',
+      _ParentService(
+        label: tr('Attendance'),
         icon: Icons.fact_check_rounded,
         color: Color(0xFF059669),
         page: AttendancePage(),
       ),
-      const _ParentService(
-        label: 'Academics',
+      _ParentService(
+        label: tr('Academics'),
         icon: Icons.menu_book_rounded,
         color: Color(0xFF2563EB),
         page: _ParentModulePage(
-          title: 'Academics',
+          title: tr('Academics'),
           child: AcademicsPage(),
         ),
       ),
-      const _ParentService(
-        label: 'Exams',
+      _ParentService(
+        label: tr('Exams'),
         icon: Icons.assignment_rounded,
         color: Color(0xFFEA580C),
         page: ExamsPage(),
@@ -428,11 +460,11 @@ class _ParentServicesGrid extends StatelessWidget {
         color: Color(0xFF6D4AFF),
         page: ExamComparisonPage(),
       ),
-      const _ParentService(
-        label: 'Fees',
+      _ParentService(
+        label: tr('Fees'),
         icon: Icons.account_balance_wallet_rounded,
         color: orisonRed,
-        page: _ParentModulePage(title: 'Fees', child: FeesPage()),
+        page: _ParentModulePage(title: tr('Fees'), child: FeesPage()),
       ),
       const _ParentService(
         label: 'Hall ticket',
@@ -440,14 +472,14 @@ class _ParentServicesGrid extends StatelessWidget {
         color: Color(0xFF0891B2),
         page: HallTicketsPage(),
       ),
-      const _ParentService(
-        label: 'Homework',
+      _ParentService(
+        label: tr('Homework'),
         icon: Icons.edit_note_rounded,
-        color: Color(0xFF4F46E5),
+        color: SchoolBrand.primary,
         page: HomeworkPage(),
       ),
-      const _ParentService(
-        label: 'Timetable',
+      _ParentService(
+        label: tr('Timetable'),
         icon: Icons.calendar_month_rounded,
         color: Color(0xFFDB2777),
         page: TimetablePage(),
@@ -458,20 +490,20 @@ class _ParentServicesGrid extends StatelessWidget {
         color: Color(0xFF0D9488),
         page: LeavePage(),
       ),
-      const _ParentService(
-        label: 'Transport',
+      _ParentService(
+        label: tr('Transport'),
         icon: Icons.directions_bus_filled_rounded,
         color: Color(0xFFF59E0B),
         page: TransportPage(),
       ),
-      const _ParentService(
-        label: 'Notices',
+      _ParentService(
+        label: tr('Notices'),
         icon: Icons.notifications_rounded,
         color: Color(0xFFDC2626),
         page: NotificationsPage(),
       ),
-      const _ParentService(
-        label: 'Help desk',
+      _ParentService(
+        label: tr('Help desk'),
         icon: Icons.support_agent_rounded,
         color: Color(0xFF475569),
         page: HelpDeskPage(),
@@ -485,8 +517,8 @@ class _ParentServicesGrid extends StatelessWidget {
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 4,
         crossAxisSpacing: 10,
-        mainAxisSpacing: 14,
-        childAspectRatio: .78,
+        mainAxisSpacing: 12,
+        childAspectRatio: .74,
       ),
       itemBuilder: (context, index) {
         final service = services[index];
@@ -500,11 +532,11 @@ class _ParentServicesGrid extends StatelessWidget {
               MaterialPageRoute(builder: (_) => service.page),
             ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.start,
               children: [
                 Container(
-                  width: 58,
-                  height: 58,
+                  width: 54,
+                  height: 54,
                   decoration: BoxDecoration(
                     color: service.color.withValues(alpha: .1),
                     borderRadius: BorderRadius.circular(18),
@@ -517,11 +549,12 @@ class _ParentServicesGrid extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   service.label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12,
+                    height: 1.2,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -575,18 +608,18 @@ class _ParentGreeting extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'WELCOME BACK',
                 style: TextStyle(
                   color: orisonRed,
-                  fontSize: 11,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.4,
                 ),
               ),
               const SizedBox(height: 3),
               Text(
-                'Good evening, $firstName',
+                '${greetingText()}, $firstName',
                 style: const TextStyle(
                   color: ink,
                   fontSize: 23,
@@ -613,7 +646,7 @@ class _ParentGreeting extends StatelessWidget {
           ),
           child: Text(
             firstName.characters.first.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               color: orisonRed,
               fontSize: 18,
               fontWeight: FontWeight.w900,
@@ -667,7 +700,7 @@ class _PremiumStudentCard extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(entry.$2.className),
                   trailing: entry.$1 == data.selectedStudent
-                      ? const Icon(Icons.check_circle, color: orisonRed)
+                      ? Icon(Icons.check_circle, color: orisonRed)
                       : null,
                   onTap: () {
                     context.read<ParentBloc>().add(StudentSelected(entry.$1));
@@ -687,12 +720,12 @@ class _PremiumStudentCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF19191D), Color(0xFF3D1014), Color(0xFF8B0B13)],
+            colors: [Color(0xFF19191D), Color(0xFF3D1014), Color(0xFF312E81)],
             stops: [0, .62, 1],
-          ),
+          ))),
           boxShadow: const [
             BoxShadow(
               color: Color(0x33260003),
@@ -740,7 +773,7 @@ class _PremiumStudentCard extends StatelessWidget {
                             ),
                             child: Text(
                               student.name.characters.first,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: orisonRed,
                                 fontSize: 16,
                                 fontWeight: FontWeight.w900,
@@ -767,7 +800,7 @@ class _PremiumStudentCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                      color: Colors.white60, fontSize: 11),
+                                      color: Colors.white60, fontSize: 12.5),
                                 ),
                               ],
                             ),
@@ -784,7 +817,7 @@ class _PremiumStudentCard extends StatelessWidget {
                               'ACTIVE',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 8,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: .7,
                               ),
@@ -807,7 +840,7 @@ class _PremiumStudentCard extends StatelessWidget {
                               'OUTSTANDING BALANCE',
                               style: TextStyle(
                                 color: Colors.white54,
-                                fontSize: 9,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.1,
                               ),
@@ -830,8 +863,8 @@ class _PremiumStudentCard extends StatelessWidget {
                         onPressed: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const _ParentModulePage(
-                              title: 'Fees',
+                            builder: (_) => _ParentModulePage(
+                              title: tr('Fees'),
                               child: FeesPage(),
                             ),
                           ),
@@ -843,7 +876,7 @@ class _PremiumStudentCard extends StatelessWidget {
                               horizontal: 15, vertical: 10),
                           visualDensity: VisualDensity.compact,
                         ),
-                        child: const Text('Pay now',
+                        child: Text(tr('Pay now'),
                             style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ],
@@ -852,12 +885,12 @@ class _PremiumStudentCard extends StatelessWidget {
                   Divider(
                       color: Colors.white.withValues(alpha: .14), height: 1),
                   const SizedBox(height: 15),
-                  const Row(
+                  Row(
                     children: [
                       Expanded(
                         child: _HeroMetric(
                           icon: Icons.fact_check_outlined,
-                          label: 'Attendance',
+                          label: tr('Attendance (year)'),
                           value: '91.3%',
                         ),
                       ),
@@ -928,7 +961,7 @@ class _HeroMetric extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(label,
-              style: const TextStyle(color: Colors.white54, fontSize: 10)),
+              style: const TextStyle(color: Colors.white54, fontSize: 12)),
         ],
       );
 }
@@ -977,7 +1010,7 @@ class AcademicsPage extends StatelessWidget {
                             fontSize: 22, fontWeight: FontWeight.w800)),
                     SizedBox(height: 3),
                     Text('Progress since the previous examination',
-                        style: TextStyle(color: Colors.black54, fontSize: 12)),
+                        style: TextStyle(color: Colors.black54, fontSize: 13)),
                   ],
                 ),
               ),
@@ -991,7 +1024,7 @@ class AcademicsPage extends StatelessWidget {
                 child: const Text('TERM I',
                     style: TextStyle(
                         color: Color(0xFF3158B8),
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w900,
                         letterSpacing: .8)),
               ),
@@ -1031,7 +1064,7 @@ class AcademicsPage extends StatelessWidget {
               Text('vs Unit Test II',
                   style: TextStyle(
                       color: Colors.grey.shade600,
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600)),
             ],
           ),
@@ -1060,11 +1093,11 @@ class _AcademicHero extends StatelessWidget {
         padding: const EdgeInsets.all(19),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF172554), Color(0xFF3730A3), Color(0xFF6D28D9)],
-          ),
+          ))),
           boxShadow: const [
             BoxShadow(
                 color: Color(0x292F2A84),
@@ -1103,7 +1136,7 @@ class _AcademicHero extends StatelessWidget {
                               fontWeight: FontWeight.w800)),
                       Text(student.className,
                           style: const TextStyle(
-                              color: Colors.white60, fontSize: 11)),
+                              color: Colors.white60, fontSize: 12.5)),
                     ],
                   ),
                 ),
@@ -1117,7 +1150,7 @@ class _AcademicHero extends StatelessWidget {
                   child: const Text('EXCELLENT',
                       style: TextStyle(
                           color: Color(0xFF9BF0C9),
-                          fontSize: 8,
+                          fontSize: 11,
                           fontWeight: FontWeight.w900,
                           letterSpacing: .7)),
                 ),
@@ -1127,7 +1160,7 @@ class _AcademicHero extends StatelessWidget {
             const Text('CURRENT ACADEMIC STANDING',
                 style: TextStyle(
                     color: Colors.white54,
-                    fontSize: 9,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.1)),
             const SizedBox(height: 4),
@@ -1144,7 +1177,7 @@ class _AcademicHero extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.only(bottom: 3),
                   child: Text('CGPA  ·  A+ grade',
-                      style: TextStyle(color: Colors.white60, fontSize: 11)),
+                      style: TextStyle(color: Colors.white60, fontSize: 12.5)),
                 ),
               ],
             ),
@@ -1177,7 +1210,7 @@ class _AcademicHeroMetric extends StatelessWidget {
                   fontWeight: FontWeight.w900)),
           const SizedBox(height: 3),
           Text(label,
-              style: const TextStyle(color: Colors.white54, fontSize: 9)),
+              style: const TextStyle(color: Colors.white54, fontSize: 11.5)),
         ],
       );
 }
@@ -1244,7 +1277,7 @@ class _AcademicInsightCard extends StatelessWidget {
                         child: Text(tag,
                             style: TextStyle(
                                 color: color,
-                                fontSize: 9,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w800)),
                       ),
                     ],
@@ -1252,7 +1285,7 @@ class _AcademicInsightCard extends StatelessWidget {
                   const SizedBox(height: 5),
                   Text(message,
                       style: const TextStyle(
-                          color: Colors.black54, fontSize: 11, height: 1.45)),
+                          color: Colors.black54, fontSize: 12.5, height: 1.45)),
                 ],
               ),
             ),
@@ -1301,7 +1334,7 @@ class _SubjectProgressCard extends StatelessWidget {
                       Text('${change.abs()} pts',
                           style: TextStyle(
                               color: color,
-                              fontSize: 9,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w800)),
                     ],
                   ),
@@ -1327,12 +1360,12 @@ class _SubjectProgressCard extends StatelessWidget {
               children: [
                 Text('Previous $previous',
                     style:
-                        const TextStyle(color: Colors.black45, fontSize: 10)),
+                        const TextStyle(color: Colors.black45, fontSize: 12)),
                 const Spacer(),
                 Text('Current grade ${grade.grade}',
                     style: const TextStyle(
                         color: Colors.black54,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700)),
               ],
             ),
@@ -1374,7 +1407,7 @@ class _ClassParticipationCard extends StatelessWidget {
                                 fontSize: 16, fontWeight: FontWeight.w800)),
                         Text('Engagement during the current term',
                             style:
-                                TextStyle(color: Colors.black45, fontSize: 10)),
+                                TextStyle(color: Colors.black45, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -1389,7 +1422,7 @@ class _ClassParticipationCard extends StatelessWidget {
                       Text('VERY GOOD',
                           style: TextStyle(
                               color: Color(0xFF08785C),
-                              fontSize: 8,
+                              fontSize: 11,
                               fontWeight: FontWeight.w800,
                               letterSpacing: .7)),
                     ],
@@ -1420,7 +1453,7 @@ class _ParticipationMetric extends StatelessWidget {
               child: Text(label,
                   style: const TextStyle(
                       color: Colors.black54,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600))),
           Expanded(
             child: ClipRRect(
@@ -1439,7 +1472,7 @@ class _ParticipationMetric extends StatelessWidget {
               child: Text('$value',
                   textAlign: TextAlign.end,
                   style: const TextStyle(
-                      fontSize: 10, fontWeight: FontWeight.w800))),
+                      fontSize: 12, fontWeight: FontWeight.w800))),
         ],
       );
 }
@@ -1467,20 +1500,20 @@ class _TeacherObservationCard extends StatelessWidget {
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                 Spacer(),
                 Text('12 Aug',
-                    style: TextStyle(color: Colors.black45, fontSize: 9)),
+                    style: TextStyle(color: Colors.black45, fontSize: 11.5)),
               ],
             ),
             SizedBox(height: 10),
             Text(
-              '“Marcus is contributing more confidently during Mathematics and Science discussions. Encouraging him to explain English passages in his own words will improve comprehension.”',
+              '“Vihaan is contributing more confidently during Mathematics and Science discussions. Encouraging him to explain English passages in his own words will improve comprehension.”',
               style:
-                  TextStyle(color: Colors.black54, height: 1.5, fontSize: 11),
+                  TextStyle(color: Colors.black54, height: 1.5, fontSize: 12.5),
             ),
             SizedBox(height: 9),
             Text('— Ms. Priya Rao, Class Teacher',
                 style: TextStyle(
                     color: Color(0xFF765000),
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700)),
           ],
         ),
@@ -1512,7 +1545,7 @@ class _ParentSupportPlan extends StatelessWidget {
             SizedBox(height: 13),
             _SupportStep('1', 'Read together for 20 minutes on four evenings.'),
             _SupportStep('2',
-                'Ask Marcus to summarize each passage in three sentences.'),
+                'Ask Vihaan to summarize each passage in three sentences.'),
             _SupportStep('3',
                 'Review the teacher’s vocabulary worksheet before Friday.'),
           ],
@@ -1536,14 +1569,14 @@ class _SupportStep extends StatelessWidget {
               child: Text(number,
                   style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 9,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w800)),
             ),
             const SizedBox(width: 9),
             Expanded(
                 child: Text(text,
                     style: const TextStyle(
-                        color: Colors.black54, fontSize: 11, height: 1.4))),
+                        color: Colors.black54, fontSize: 12.5, height: 1.4))),
           ],
         ),
       );
@@ -1580,7 +1613,7 @@ class FeesPage extends StatelessWidget {
             const Text('Fees & payments',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text('Academic year-wise fee details for Marcus',
+            Text('Academic year-wise fee details for Vihaan',
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
             const SizedBox(height: 16),
             _FeeSummaryHero(
@@ -1588,6 +1621,14 @@ class FeesPage extends StatelessWidget {
               previousYearDue: overdue,
               paidThisYear: currentFees.fold<double>(
                   0, (sum, fee) => sum + fee.paidAmount),
+            ),
+            ParentPaymentProofSection(
+              studentId: s.student.id,
+              studentName: s.student.name,
+              feeTitles: [
+                for (final fee in s.data.fees)
+                  if (fee.balance > 0) fee.title
+              ],
             ),
             const SizedBox(height: 24),
             _AcademicYearFeeSection(
@@ -1619,9 +1660,11 @@ class FeesPage extends StatelessWidget {
                   SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      'Payments are updated only after the transaction ID and attached proof are verified against the school account.',
+                      'Payments are processed securely by Razorpay. Successful transactions are verified automatically and the receipt is generated immediately.',
                       style: TextStyle(
-                          color: Color(0xFF64748B), fontSize: 11, height: 1.4),
+                          color: Color(0xFF64748B),
+                          fontSize: 12.5,
+                          height: 1.4),
                     ),
                   ),
                 ],
@@ -1647,11 +1690,11 @@ class _FeeSummaryHero extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF21172F), Color(0xFF622250), Color(0xFFC8343F)],
-          ),
+          ))),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF6B263F).withValues(alpha: .22),
@@ -1676,7 +1719,7 @@ class _FeeSummaryHero extends StatelessWidget {
               child: Text('TOTAL OUTSTANDING',
                   style: TextStyle(
                       color: Colors.white70,
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1)),
             ),
@@ -1686,10 +1729,10 @@ class _FeeSummaryHero extends StatelessWidget {
                 color: Colors.white.withValues(alpha: .12),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Text('Marcus',
+              child: const Text('Vihaan',
                   style: TextStyle(
                       color: Colors.white,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700)),
             ),
           ]),
@@ -1739,7 +1782,7 @@ class _FeeHeroMetric extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(color: Colors.white54, fontSize: 10)),
+              style: const TextStyle(color: Colors.white54, fontSize: 12)),
           const SizedBox(height: 3),
           Row(children: [
             if (alert) ...[
@@ -1794,7 +1837,7 @@ class _AcademicYearFeeSection extends StatelessWidget {
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             Text('Academic year $year',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5)),
           ]),
         ),
         Container(
@@ -1807,7 +1850,7 @@ class _AcademicYearFeeSection extends StatelessWidget {
           child: Text(due > 0 ? '${money.format(due)} due' : 'Fully paid',
               style: TextStyle(
                   color: due > 0 ? accent : const Color(0xFF07966C),
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w800)),
         ),
       ]),
@@ -1869,7 +1912,8 @@ class _FeeItemCard extends StatelessWidget {
                       fontSize: 14, fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
               Text('Due ${shortDate.format(fee.dueDate)}',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                  style:
+                      TextStyle(color: Colors.grey.shade600, fontSize: 12.5)),
             ]),
           ),
           Container(
@@ -1880,7 +1924,7 @@ class _FeeItemCard extends StatelessWidget {
             ),
             child: Text(fee.status,
                 style: TextStyle(
-                    color: color, fontSize: 9, fontWeight: FontWeight.w900)),
+                    color: color, fontSize: 11.5, fontWeight: FontWeight.w900)),
           ),
         ]),
         const SizedBox(height: 15),
@@ -1895,7 +1939,7 @@ class _FeeItemCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Row(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _FeeAmountLabel(label: 'Total', amount: fee.amount),
           const SizedBox(width: 18),
           _FeeAmountLabel(label: 'Paid', amount: fee.paidAmount),
@@ -1907,7 +1951,7 @@ class _FeeItemCard extends StatelessWidget {
           Text('Transaction ID  ${fee.transactionId}',
               style: const TextStyle(
                   color: Color(0xFF64748B),
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600)),
           const SizedBox(height: 11),
           const Divider(height: 1),
@@ -1916,29 +1960,35 @@ class _FeeItemCard extends StatelessWidget {
             const Icon(Icons.receipt_long_rounded,
                 color: Color(0xFF07966C), size: 20),
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Payment receipt',
+                    Text(tr('Payment receipt'),
                         style: TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w800)),
+                            fontSize: 13, fontWeight: FontWeight.w800)),
                     Text('Verified and ready to download',
-                        style:
-                            TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+                        style: TextStyle(
+                            color: Color(0xFF64748B), fontSize: 11.5)),
                   ]),
             ),
             TextButton.icon(
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => _FeeReceiptPage(fee: fee)),
+                MaterialPageRoute(
+                    builder: (_) => _FeeReceiptPage(
+                        fee: fee,
+                        student:
+                            (context.read<ParentBloc>().state as ParentReady)
+                                .student)),
               ),
               icon: const Icon(Icons.visibility_outlined, size: 17),
               label: const Text('View'),
             ),
             IconButton(
-              tooltip: 'Download receipt PDF',
-              onPressed: () => _downloadFeeReceipt(context, fee),
+              tooltip: tr('Download receipt PDF'),
+              onPressed: () => _downloadFeeReceipt(context, fee,
+                  (context.read<ParentBloc>().state as ParentReady).student),
               icon:
                   const Icon(Icons.download_rounded, color: Color(0xFF3157C8)),
             ),
@@ -1951,7 +2001,7 @@ class _FeeItemCard extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onPay,
               icon: const Icon(Icons.qr_code_2_rounded, size: 19),
-              label: const Text('Pay now'),
+              label: Text(tr('Pay now')),
             ),
           ),
         ],
@@ -1975,7 +2025,7 @@ class _FeeAmountLabel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 9)),
+              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)),
           const SizedBox(height: 2),
           Text(money.format(amount),
               style: TextStyle(
@@ -1996,7 +2046,7 @@ String _feeReceiptNumber(FeeItem fee) {
   return 'OR-${fee.academicYear.replaceAll('–', '')}-$suffix';
 }
 
-Future<Uint8List> _buildFeeReceiptPdf(FeeItem fee) async {
+Future<Uint8List> _buildFeeReceiptPdf(FeeItem fee, Student student) async {
   final document = pw.Document(
     title: 'Orison payment receipt ${_feeReceiptNumber(fee)}',
     author: 'Orison International School',
@@ -2030,7 +2080,7 @@ Future<Uint8List> _buildFeeReceiptPdf(FeeItem fee) async {
                     pw.SizedBox(height: 5),
                     pw.Text('Official fee payment receipt',
                         style: const pw.TextStyle(
-                            color: PdfColors.grey300, fontSize: 10)),
+                            color: PdfColors.grey300, fontSize: 12)),
                   ],
                 ),
               ),
@@ -2044,7 +2094,7 @@ Future<Uint8List> _buildFeeReceiptPdf(FeeItem fee) async {
                 child: pw.Text('PAID',
                     style: pw.TextStyle(
                         color: PdfColors.white,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: pw.FontWeight.bold)),
               ),
             ]),
@@ -2053,7 +2103,7 @@ Future<Uint8List> _buildFeeReceiptPdf(FeeItem fee) async {
           pw.Text('PAYMENT RECEIPT',
               style: pw.TextStyle(
                   color: PdfColor.fromHex('#C91425'),
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: pw.FontWeight.bold,
                   letterSpacing: 1.2)),
           pw.SizedBox(height: 6),
@@ -2061,8 +2111,8 @@ Future<Uint8List> _buildFeeReceiptPdf(FeeItem fee) async {
               style:
                   pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 24),
-          _pdfReceiptRow('Student', 'Marcus Thorne'),
-          _pdfReceiptRow('Admission number', 'EP-2024-0812'),
+          _pdfReceiptRow('Student', student.name),
+          _pdfReceiptRow('Admission number', student.id),
           _pdfReceiptRow('Academic year', fee.academicYear),
           _pdfReceiptRow('Fee description', fee.title),
           _pdfReceiptRow('Payment date', shortDate.format(receiptDate)),
@@ -2091,7 +2141,8 @@ Future<Uint8List> _buildFeeReceiptPdf(FeeItem fee) async {
             child: pw.Text(
               'This is a system-generated receipt verified against the school payment record. No signature is required.',
               textAlign: pw.TextAlign.center,
-              style: const pw.TextStyle(color: PdfColors.grey700, fontSize: 9),
+              style:
+                  const pw.TextStyle(color: PdfColors.grey700, fontSize: 11.5),
             ),
           ),
         ],
@@ -2108,20 +2159,21 @@ pw.Widget _pdfReceiptRow(String label, String value) => pw.Padding(
           width: 150,
           child: pw.Text(label,
               style:
-                  const pw.TextStyle(color: PdfColors.grey600, fontSize: 11)),
+                  const pw.TextStyle(color: PdfColors.grey600, fontSize: 12.5)),
         ),
         pw.Expanded(
           child: pw.Text(value,
               style:
-                  pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                  pw.TextStyle(fontSize: 12.5, fontWeight: pw.FontWeight.bold)),
         ),
       ]),
     );
 
-Future<void> _downloadFeeReceipt(BuildContext context, FeeItem fee) async {
+Future<void> _downloadFeeReceipt(
+    BuildContext context, FeeItem fee, Student student) async {
   try {
     await Printing.sharePdf(
-      bytes: await _buildFeeReceiptPdf(fee),
+      bytes: await _buildFeeReceiptPdf(fee, student),
       filename: '${_feeReceiptNumber(fee)}.pdf',
     );
   } catch (_) {
@@ -2134,8 +2186,9 @@ Future<void> _downloadFeeReceipt(BuildContext context, FeeItem fee) async {
 }
 
 class _FeeReceiptPage extends StatelessWidget {
-  const _FeeReceiptPage({required this.fee});
+  const _FeeReceiptPage({required this.fee, required this.student});
   final FeeItem fee;
+  final Student student;
 
   @override
   Widget build(BuildContext context) {
@@ -2143,7 +2196,7 @@ class _FeeReceiptPage extends StatelessWidget {
     final amount = fee.receiptAmount ?? fee.paidAmount;
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F8),
-      appBar: AppBar(title: const Text('Payment receipt')),
+      appBar: AppBar(title: Text(tr('Payment receipt'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
         children: [
@@ -2166,9 +2219,9 @@ class _FeeReceiptPage extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
+                  gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
                     colors: [Color(0xFF21172F), Color(0xFF6C264D)],
-                  ),
+                  ))),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Row(children: [
@@ -2185,13 +2238,13 @@ class _FeeReceiptPage extends StatelessWidget {
                           Text('ORISON INTERNATIONAL SCHOOL',
                               style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: .4)),
                           SizedBox(height: 3),
                           Text('Official fee payment receipt',
                               style: TextStyle(
-                                  color: Colors.white60, fontSize: 10)),
+                                  color: Colors.white60, fontSize: 12)),
                         ]),
                   ),
                   Icon(Icons.verified_rounded, color: Color(0xFF69E6BC)),
@@ -2201,7 +2254,7 @@ class _FeeReceiptPage extends StatelessWidget {
               const Text('PAYMENT SUCCESSFUL',
                   style: TextStyle(
                       color: Color(0xFF07966C),
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 1.1)),
               const SizedBox(height: 7),
@@ -2210,13 +2263,13 @@ class _FeeReceiptPage extends StatelessWidget {
                       fontSize: 34, fontWeight: FontWeight.w900)),
               const SizedBox(height: 5),
               Text(_feeReceiptNumber(fee),
-                  style:
-                      const TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+                  style: const TextStyle(
+                      color: Color(0xFF64748B), fontSize: 12.5)),
               const SizedBox(height: 22),
               const Divider(height: 1),
               const SizedBox(height: 12),
-              _ReceiptDetailRow(label: 'Student', value: 'Marcus Thorne'),
-              _ReceiptDetailRow(label: 'Admission no.', value: 'EP-2024-0812'),
+              _ReceiptDetailRow(label: 'Student', value: student.name),
+              _ReceiptDetailRow(label: 'Admission no.', value: student.id),
               _ReceiptDetailRow(
                   label: 'Academic year', value: fee.academicYear),
               _ReceiptDetailRow(label: 'Fee', value: fee.title),
@@ -2239,7 +2292,7 @@ class _FeeReceiptPage extends StatelessWidget {
                     child: Text('Verified against the school payment record',
                         style: TextStyle(
                             color: Color(0xFF087D68),
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700)),
                   ),
                 ]),
@@ -2250,9 +2303,9 @@ class _FeeReceiptPage extends StatelessWidget {
           SizedBox(
             height: 52,
             child: FilledButton.icon(
-              onPressed: () => _downloadFeeReceipt(context, fee),
+              onPressed: () => _downloadFeeReceipt(context, fee, student),
               icon: const Icon(Icons.download_rounded),
-              label: const Text('Download receipt PDF'),
+              label: Text(tr('Download receipt PDF')),
             ),
           ),
         ],
@@ -2273,13 +2326,14 @@ class _ReceiptDetailRow extends StatelessWidget {
           SizedBox(
             width: 102,
             child: Text(label,
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
+                style:
+                    const TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5)),
           ),
           Expanded(
             child: Text(value,
                 textAlign: TextAlign.right,
-                style:
-                    const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w800)),
           ),
         ]),
       );
@@ -2295,58 +2349,88 @@ class _FeePaymentSheet extends StatefulWidget {
 
 class _FeePaymentSheetState extends State<_FeePaymentSheet> {
   late final TextEditingController _amountController;
-  final _transactionController = TextEditingController();
-  final _picker = ImagePicker();
+  late final Razorpay _razorpay;
   bool _payFull = true;
-  XFile? _proof;
+  bool _processing = false;
 
   double get _selectedAmount => _payFull
       ? widget.fee.balance
       : double.tryParse(_amountController.text.trim()) ?? 0;
-
-  String get _qrData =>
-      'upi://pay?pa=orisonschool@upi&pn=Orison%20International%20School&am=${_selectedAmount.toStringAsFixed(2)}&cu=INR&tn=${Uri.encodeComponent(widget.fee.title)}';
 
   @override
   void initState() {
     super.initState();
     _amountController =
         TextEditingController(text: widget.fee.balance.toStringAsFixed(0));
+    _razorpay = Razorpay()
+      ..on(Razorpay.EVENT_PAYMENT_SUCCESS, _onPaymentSuccess)
+      ..on(Razorpay.EVENT_PAYMENT_ERROR, _onPaymentError)
+      ..on(Razorpay.EVENT_EXTERNAL_WALLET, _onExternalWallet);
   }
 
   @override
   void dispose() {
     _amountController.dispose();
-    _transactionController.dispose();
+    _razorpay.clear();
     super.dispose();
   }
 
-  Future<void> _pickProof(ImageSource source) async {
-    final picked = await _picker.pickImage(source: source, imageQuality: 82);
-    if (picked != null && mounted) setState(() => _proof = picked);
+  void _onPaymentSuccess(PaymentSuccessResponse response) {
+    if (!mounted) return;
+    context.read<ParentBloc>().add(RazorpayPaymentVerified(
+          feeId: widget.fee.id,
+          amount: _selectedAmount,
+          paymentId: response.paymentId ?? '',
+          orderId: response.orderId ?? '',
+          signature: response.signature ?? '',
+        ));
+    Navigator.pop(context);
   }
 
-  void _submit() {
+  void _onPaymentError(PaymentFailureResponse response) {
+    if (!mounted) return;
+    setState(() => _processing = false);
+    _showError(response.message ?? 'Razorpay could not complete the payment.');
+  }
+
+  void _onExternalWallet(ExternalWalletResponse response) {
+    if (mounted) setState(() => _processing = false);
+  }
+
+  Future<void> _submit() async {
     final amount = _selectedAmount;
     if (amount <= 0 || amount > widget.fee.balance) {
       _showError('Enter an amount up to ${money.format(widget.fee.balance)}.');
       return;
     }
-    if (_transactionController.text.trim().length < 8) {
-      _showError('Enter a valid transaction ID with at least 8 characters.');
+    setState(() => _processing = true);
+    final order =
+        await context.read<ParentBloc>().repository.createRazorpayOrder(
+              feeId: widget.fee.id,
+              amount: amount,
+            );
+    final razorpayKey = order['key_id'] as String? ?? '';
+    if (razorpayKey.isEmpty) {
+      if (mounted) setState(() => _processing = false);
+      _showError(
+          'Razorpay is not configured. Please contact the school accounts office.');
       return;
     }
-    if (_proof == null) {
-      _showError('Attach a screenshot or photo of the payment proof.');
-      return;
-    }
-    context.read<ParentBloc>().add(FeePaymentProofSubmitted(
-          feeId: widget.fee.id,
-          amount: amount,
-          transactionId: _transactionController.text.trim().toUpperCase(),
-          proofName: _proof!.name,
-        ));
-    Navigator.pop(context);
+    _razorpay.open({
+      'key': razorpayKey,
+      'order_id': order['order_id'],
+      'amount': order['amount'],
+      'currency': order['currency'],
+      'name': 'Orison International School',
+      'description': widget.fee.title,
+      'prefill': const {'contact': '', 'email': ''},
+      'notes': {
+        'fee_id': widget.fee.id,
+        'academic_year': widget.fee.academicYear
+      },
+      'theme': {'color': '#C4141B'},
+      'retry': {'enabled': true, 'max_count': 2},
+    });
   }
 
   void _showError(String message) {
@@ -2406,7 +2490,7 @@ class _FeePaymentSheetState extends State<_FeePaymentSheet> {
                             color: const Color(0xFFFFECEC),
                             borderRadius: BorderRadius.circular(13),
                           ),
-                          child: const Icon(Icons.receipt_long_rounded,
+                          child: Icon(Icons.receipt_long_rounded,
                               color: orisonRed),
                         ),
                         const SizedBox(width: 11),
@@ -2420,7 +2504,7 @@ class _FeePaymentSheetState extends State<_FeePaymentSheet> {
                                 Text('Academic year ${widget.fee.academicYear}',
                                     style: const TextStyle(
                                         color: Color(0xFF64748B),
-                                        fontSize: 11)),
+                                        fontSize: 12.5)),
                               ]),
                         ),
                         Text(money.format(widget.fee.balance),
@@ -2467,131 +2551,26 @@ class _FeePaymentSheetState extends State<_FeePaymentSheet> {
                     ],
                     const SizedBox(height: 22),
                     const _PaymentStepLabel(
-                        number: '2', title: 'Scan the school QR and pay'),
+                        number: '2', title: 'Pay securely with Razorpay'),
                     const SizedBox(height: 10),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: const Color(0xFF171526),
                         borderRadius: BorderRadius.circular(22),
                       ),
-                      child: Column(children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: QrImageView(
-                            data: _qrData,
-                            size: 164,
-                            eyeStyle: const QrEyeStyle(
-                                eyeShape: QrEyeShape.square,
-                                color: Color(0xFF171526)),
-                            dataModuleStyle: const QrDataModuleStyle(
-                                dataModuleShape: QrDataModuleShape.square,
-                                color: Color(0xFF171526)),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text('ORISON INTERNATIONAL SCHOOL',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: .5)),
-                        const SizedBox(height: 3),
-                        Text(
-                            'Scan using another mobile  •  ${money.format(_selectedAmount)}',
-                            style: const TextStyle(
-                                color: Colors.white60, fontSize: 11)),
-                        const SizedBox(height: 3),
-                        const Text('UPI ID: orisonschool@upi',
-                            style: TextStyle(
-                                color: Color(0xFFFFC766), fontSize: 10)),
-                      ]),
-                    ),
-                    const SizedBox(height: 22),
-                    const _PaymentStepLabel(
-                        number: '3', title: 'Enter transaction details'),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _transactionController,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'Transaction ID / UTR number',
-                        hintText: 'Example: 628401927364',
-                        prefixIcon: Icon(Icons.tag_rounded),
-                      ),
-                    ),
-                    const SizedBox(height: 13),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: _proof == null
-                            ? Colors.white
-                            : const Color(0xFFEAF8F2),
-                        borderRadius: BorderRadius.circular(17),
-                        border: Border.all(
-                          color: _proof == null
-                              ? const Color(0xFFD9D9E0)
-                              : const Color(0xFF80CDB3),
-                        ),
-                      ),
-                      child: Column(children: [
-                        Row(children: [
-                          Icon(
-                            _proof == null
-                                ? Icons.cloud_upload_outlined
-                                : Icons.check_circle_rounded,
-                            color: _proof == null
-                                ? const Color(0xFF64748B)
-                                : const Color(0xFF07966C),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _proof == null
-                                        ? 'Attach payment proof here'
-                                        : 'Payment proof attached',
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w800),
-                                  ),
-                                  Text(
-                                    _proof?.name ??
-                                        'Screenshot or clear photo of the receipt',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        color: Color(0xFF64748B), fontSize: 10),
-                                  ),
-                                ]),
-                          ),
-                        ]),
-                        const SizedBox(height: 11),
-                        Row(children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _pickProof(ImageSource.gallery),
-                              icon: const Icon(Icons.photo_library_outlined,
-                                  size: 18),
-                              label: const Text('Gallery'),
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _pickProof(ImageSource.camera),
-                              icon: const Icon(Icons.camera_alt_outlined,
-                                  size: 18),
-                              label: const Text('Camera'),
-                            ),
-                          ),
-                        ]),
+                      child: const Row(children: [
+                        Icon(Icons.shield_rounded, color: Color(0xFFFFC766)),
+                        SizedBox(width: 12),
+                        Expanded(
+                            child: Text(
+                          'UPI, cards, net banking and supported wallets open in Razorpay Checkout. No screenshot or manual proof is required.',
+                          style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12.5,
+                              height: 1.45),
+                        )),
                       ]),
                     ),
                     const SizedBox(height: 16),
@@ -2599,16 +2578,23 @@ class _FeePaymentSheetState extends State<_FeePaymentSheet> {
                       width: double.infinity,
                       height: 52,
                       child: FilledButton.icon(
-                        onPressed: _submit,
-                        icon: const Icon(Icons.verified_user_outlined),
-                        label: const Text('Submit payment for verification'),
+                        onPressed: _processing ? null : _submit,
+                        icon: _processing
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.lock_rounded),
+                        label: Text(_processing
+                            ? 'Opening Razorpay…'
+                            : 'Pay with Razorpay'),
                       ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'The fee status will update after the transaction details match the school payment record.',
+                      'The server verifies Razorpay’s signature before updating the fee ledger and generating your receipt.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
+                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
                     ),
                   ]),
             ),
@@ -2630,7 +2616,7 @@ class _PaymentStepLabel extends StatelessWidget {
           child: Text(number,
               style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w900)),
         ),
         const SizedBox(width: 8),
@@ -2680,7 +2666,7 @@ class _AmountChoiceCard extends StatelessWidget {
               Expanded(
                 child: Text(title,
                     style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w800)),
+                        fontSize: 12.5, fontWeight: FontWeight.w800)),
               ),
             ]),
             const SizedBox(height: 7),
@@ -2808,7 +2794,7 @@ class _AttendancePageState extends State<AttendancePage> {
                                   ? FontWeight.w800
                                   : FontWeight.w500)),
                       trailing: selected
-                          ? const Icon(Icons.check_circle, color: orisonRed)
+                          ? Icon(Icons.check_circle, color: orisonRed)
                           : null,
                       onTap: () {
                         setState(() => month = value);
@@ -2830,18 +2816,18 @@ class _AttendancePageState extends State<AttendancePage> {
     final state = context.watch<ParentBloc>().state as ParentReady;
     final stats = _monthStats();
     return Scaffold(
-      appBar: AppBar(title: const Text('Attendance')),
+      appBar: AppBar(title: Text(tr('Attendance'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF12382D), Color(0xFF087856)],
-              ),
+              ))),
               borderRadius: BorderRadius.circular(22),
               boxShadow: const [
                 BoxShadow(
@@ -2884,10 +2870,10 @@ class _AttendancePageState extends State<AttendancePage> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text('ATTENDANCE',
-                        style: TextStyle(
+                    Text(tr('This month').toUpperCase(),
+                        style: const TextStyle(
                             color: Colors.white54,
-                            fontSize: 8,
+                            fontSize: 11,
                             letterSpacing: 1.1,
                             fontWeight: FontWeight.w700)),
                     Text(
@@ -2926,7 +2912,7 @@ class _AttendancePageState extends State<AttendancePage> {
             childAspectRatio: 1.75,
             children: [
               _AttendanceStatCard(
-                title: 'Working days',
+                title: 'Working',
                 value: '${stats.working}',
                 subtitle: 'Scheduled this month',
                 icon: Icons.calendar_today_rounded,
@@ -2940,14 +2926,14 @@ class _AttendancePageState extends State<AttendancePage> {
                 color: const Color(0xFF7C3AED),
               ),
               _AttendanceStatCard(
-                title: 'Present days',
+                title: 'Present',
                 value: '${stats.present}',
                 subtitle: '${stats.late} late arrivals included',
                 icon: Icons.check_circle_outline_rounded,
                 color: const Color(0xFF059669),
               ),
               _AttendanceStatCard(
-                title: 'Absent days',
+                title: 'Absent',
                 value: '${stats.absent}',
                 subtitle: 'Attendance exceptions',
                 icon: Icons.cancel_outlined,
@@ -3028,7 +3014,7 @@ class _AttendanceCalendar extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                                 color: Colors.black38,
-                                fontSize: 9,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: .5)),
                       ))
@@ -3100,7 +3086,7 @@ class _AttendanceDay extends StatelessWidget {
           Text('${date.day}',
               style: TextStyle(
                   color: status == _DayStatus.future ? Colors.black38 : ink,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
           Icon(icon,
@@ -3126,7 +3112,7 @@ class _CalendarLegend extends StatelessWidget {
               decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 5),
           Text(label,
-              style: const TextStyle(color: Colors.black54, fontSize: 10)),
+              style: const TextStyle(color: Colors.black54, fontSize: 12)),
         ],
       );
 }
@@ -3182,15 +3168,15 @@ class _AttendanceStatCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w800)),
+                                fontSize: 12.5, fontWeight: FontWeight.w800)),
                       ),
                     ],
                   ),
                   Text(subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          const TextStyle(color: Colors.black45, fontSize: 9)),
+                      style: const TextStyle(
+                          color: Colors.black45, fontSize: 11.5)),
                 ],
               ),
             ),
@@ -3212,7 +3198,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF7F8FA),
-        appBar: AppBar(title: const Text('Homework')),
+        appBar: AppBar(title: Text(tr('Homework'))),
         body: BlocBuilder<ParentBloc, ParentState>(builder: (context, state) {
           final ready = state as ParentReady;
           final all = [...ready.data.homework]..sort((a, b) {
@@ -3257,7 +3243,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
                 ),
                 Text('${visible.length} tasks',
                     style: const TextStyle(
-                        color: Color(0xFF64748B), fontSize: 11)),
+                        color: Color(0xFF64748B), fontSize: 12.5)),
               ]),
               const SizedBox(height: 11),
               if (visible.isEmpty)
@@ -3271,6 +3257,7 @@ class _HomeworkPageState extends State<HomeworkPage> {
                               homeworkId: homework.id,
                               completed: completed,
                             )),
+                    onAddProof: () => _attachHomeworkProof(context, homework),
                   ),
                 ),
             ],
@@ -3296,11 +3283,11 @@ class _HomeworkHero extends StatelessWidget {
       padding: const EdgeInsets.all(21),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(27),
-        gradient: const LinearGradient(
+        gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Color(0xFF1B2140), Color(0xFF3844A0), Color(0xFF7A4DD8)],
-        ),
+        ))),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF3844A0).withValues(alpha: .23),
@@ -3327,7 +3314,7 @@ class _HomeworkHero extends StatelessWidget {
               Text('MARCUS’S HOMEWORK',
                   style: TextStyle(
                       color: Colors.white60,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1)),
               SizedBox(height: 3),
@@ -3350,7 +3337,7 @@ class _HomeworkHero extends StatelessWidget {
               Text('School synced',
                   style: TextStyle(
                       color: Colors.white,
-                      fontSize: 9,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700)),
             ]),
           ),
@@ -3392,7 +3379,7 @@ class _HomeworkHero extends StatelessWidget {
             child: _HomeworkHeroMetric(
               icon: Icons.task_alt_rounded,
               value: '$completed',
-              label: 'Done',
+              label: tr('Done'),
               color: const Color(0xFF75E6BD),
             ),
           ),
@@ -3431,7 +3418,7 @@ class _HomeworkHeroMetric extends StatelessWidget {
                   fontWeight: FontWeight.w900)),
           const SizedBox(width: 5),
           Text(label,
-              style: const TextStyle(color: Colors.white60, fontSize: 10)),
+              style: const TextStyle(color: Colors.white60, fontSize: 12)),
         ]),
       );
 }
@@ -3471,7 +3458,7 @@ class _HomeworkFilterBar extends StatelessWidget {
             onTap: () => onSelected(1),
           ),
           _HomeworkFilter(
-            label: 'Done',
+            label: tr('Done'),
             count: done,
             selected: selected == 2,
             onTap: () => onSelected(2),
@@ -3519,20 +3506,52 @@ class _HomeworkFilter extends StatelessWidget {
                     color: selected
                         ? const Color(0xFF252943)
                         : const Color(0xFF64748B),
-                    fontSize: 11,
+                    fontSize: 12.5,
                     fontWeight: selected ? FontWeight.w900 : FontWeight.w700)),
           ),
         ),
       );
 }
 
+Future<void> _attachHomeworkProof(BuildContext context, Homework homework) async {
+  final bloc = context.read<ParentBloc>();
+  final repository = context.read<OrisonRepository>();
+  final messenger = ScaffoldMessenger.of(context);
+  final state = bloc.state;
+  if (state is! ParentReady) return;
+  final result = await FilePicker.platform.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: const ['jpg', 'jpeg', 'png', 'heic', 'pdf'],
+  );
+  if (result == null || result.files.isEmpty) return;
+  final saved = await repository.submitHomeworkEvidence(
+    studentId: state.student.id,
+    homeworkId: homework.id,
+    fileName: result.files.single.name,
+  );
+  messenger.showSnackBar(SnackBar(
+      content: Text(saved
+          ? 'Photo sent to ${homework.teacher}. The homework is marked done.'
+          : 'Could not attach the file. Please try again.')));
+  if (saved) bloc.add(ParentRefreshed());
+}
+
 class _HomeworkAssignmentCard extends StatelessWidget {
   const _HomeworkAssignmentCard({
     required this.homework,
     required this.onStatusChanged,
+    this.onAddProof,
   });
   final Homework homework;
   final ValueChanged<bool> onStatusChanged;
+  final VoidCallback? onAddProof;
+
+  (Color, IconData, String) get _review => switch (homework.reviewStatus) {
+        'Verified' => (const Color(0xFF07966C), Icons.verified_rounded, 'Checked by teacher'),
+        'Needs correction' => (const Color(0xFFD14A45), Icons.edit_note_rounded, 'Teacher asked for corrections'),
+        'Exempted' => (const Color(0xFF64748B), Icons.do_not_disturb_on_outlined, 'Exempted by teacher'),
+        _ => (const Color(0xFF64748B), Icons.hourglass_top_rounded, ''),
+      };
 
   (Color, IconData) get _style => switch (homework.subject) {
         'Mathematics' => (const Color(0xFF3157C8), Icons.calculate_rounded),
@@ -3611,7 +3630,7 @@ class _HomeworkAssignmentCard extends StatelessWidget {
               Text(homework.subject.toUpperCase(),
                   style: TextStyle(
                       color: color,
-                      fontSize: 9,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w900,
                       letterSpacing: .7)),
               const SizedBox(height: 3),
@@ -3627,35 +3646,41 @@ class _HomeworkAssignmentCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
-                homework.completed
-                    ? 'DONE'
-                    : overdue
-                        ? 'OVERDUE'
-                        : 'PENDING',
+                homework.reviewStatus == 'Verified'
+                    ? 'CHECKED'
+                    : homework.reviewStatus == 'Needs correction'
+                        ? 'REDO'
+                        : homework.reviewStatus == 'Exempted'
+                            ? 'EXEMPT'
+                            : homework.completed
+                                ? 'DONE'
+                                : overdue
+                                    ? 'OVERDUE'
+                                    : 'PENDING',
                 style: TextStyle(
                     color: statusColor,
-                    fontSize: 8,
+                    fontSize: 11,
                     fontWeight: FontWeight.w900)),
           ),
         ]),
         const SizedBox(height: 13),
         Text(homework.instructions,
             style: const TextStyle(
-                color: Color(0xFF526173), fontSize: 11, height: 1.45)),
+                color: Color(0xFF526173), fontSize: 12.5, height: 1.45)),
         const SizedBox(height: 13),
         Row(children: [
           const Icon(Icons.person_outline_rounded,
               color: Color(0xFF94A3B8), size: 15),
           const SizedBox(width: 5),
           Text(homework.teacher,
-              style: const TextStyle(color: Color(0xFF64748B), fontSize: 10)),
+              style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
           const SizedBox(width: 13),
           const Icon(Icons.event_note_outlined,
               color: Color(0xFF94A3B8), size: 15),
           const SizedBox(width: 5),
           Expanded(
             child: Text('Assigned ${shortDate.format(homework.assignedDate)}',
-                style: const TextStyle(color: Color(0xFF64748B), fontSize: 10)),
+                style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
           ),
         ]),
         const SizedBox(height: 10),
@@ -3677,7 +3702,7 @@ class _HomeworkAssignmentCard extends StatelessWidget {
               child: Text(_dueText,
                   style: TextStyle(
                       color: statusColor,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800)),
             ),
             if (homework.completed)
@@ -3688,15 +3713,71 @@ class _HomeworkAssignmentCard extends StatelessWidget {
                 Text('Shared with school',
                     style: TextStyle(
                         color: Color(0xFF07966C),
-                        fontSize: 8,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700)),
               ]),
           ]),
         ),
+        if (homework.reviewStatus != null) ...[
+          const SizedBox(height: 10),
+          Builder(builder: (context) {
+            final (rColor, rIcon, rLabel) = _review;
+            return Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: rColor.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: rColor.withValues(alpha: .25)),
+              ),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(rIcon, color: rColor, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(rLabel,
+                        style: TextStyle(color: rColor, fontSize: 12.5, fontWeight: FontWeight.w900)),
+                    if ((homework.teacherFeedback ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text('“${homework.teacherFeedback}”',
+                          style: const TextStyle(color: Color(0xFF334155), fontSize: 12.5, height: 1.4)),
+                    ],
+                  ]),
+                ),
+              ]),
+            );
+          }),
+        ],
+        if (homework.evidence.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final file in homework.evidence)
+              Chip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.image_outlined, size: 16),
+                label: Text(file, style: const TextStyle(fontSize: 11.5)),
+              ),
+          ]),
+        ],
+        if (onAddProof != null && homework.reviewStatus != 'Verified' && homework.reviewStatus != 'Exempted') ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onAddProof,
+              icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+              label: Text(homework.evidence.isEmpty
+                  ? 'Add photo of the work'
+                  : 'Add another photo'),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
-          child: homework.completed
+          child: homework.reviewStatus == 'Verified' || homework.reviewStatus == 'Exempted'
+              ? const SizedBox.shrink()
+              : homework.completed
               ? OutlinedButton.icon(
                   onPressed: () => onStatusChanged(false),
                   icon: const Icon(Icons.undo_rounded, size: 18),
@@ -3747,8 +3828,8 @@ class _TimetablePageState extends State<TimetablePage> {
 
   static const _weeklyLessons = <int, List<_TimetableLesson>>{
     DateTime.monday: [
-      _TimetableLesson(1, '08:30 – 09:15', 'English', 'Ms. Wilson', 'Room 204',
-          Icons.menu_book_rounded, Color(0xFF8A43C6)),
+      _TimetableLesson(1, '08:30 – 09:15', 'English', 'Ms. Fernandes',
+          'Room 204', Icons.menu_book_rounded, Color(0xFF8A43C6)),
       _TimetableLesson(2, '09:15 – 10:00', 'Mathematics', 'Ms. Rao', 'Room 204',
           Icons.calculate_rounded, Color(0xFF3157C8)),
       _TimetableLesson(3, '10:20 – 11:05', 'Science', 'Mr. Sharma',
@@ -3765,8 +3846,8 @@ class _TimetablePageState extends State<TimetablePage> {
           Icons.calculate_rounded, Color(0xFF3157C8)),
       _TimetableLesson(2, '09:15 – 10:00', 'Hindi', 'Mrs. Verma', 'Room 204',
           Icons.translate_rounded, Color(0xFFDB2777)),
-      _TimetableLesson(3, '10:20 – 11:05', 'English', 'Ms. Wilson', 'Room 204',
-          Icons.menu_book_rounded, Color(0xFF8A43C6)),
+      _TimetableLesson(3, '10:20 – 11:05', 'English', 'Ms. Fernandes',
+          'Room 204', Icons.menu_book_rounded, Color(0xFF8A43C6)),
       _TimetableLesson(4, '11:05 – 11:50', 'Science Lab', 'Mr. Sharma',
           'Science Lab', Icons.biotech_rounded, Color(0xFF07966C)),
       _TimetableLesson(5, '12:30 – 01:15', 'Computer Science', 'Mr. Reddy',
@@ -3775,8 +3856,8 @@ class _TimetablePageState extends State<TimetablePage> {
           'Art Studio', Icons.palette_rounded, Color(0xFFE56B38)),
     ],
     DateTime.wednesday: [
-      _TimetableLesson(1, '08:30 – 09:15', 'English', 'Ms. Wilson', 'Room 204',
-          Icons.menu_book_rounded, Color(0xFF8A43C6)),
+      _TimetableLesson(1, '08:30 – 09:15', 'English', 'Ms. Fernandes',
+          'Room 204', Icons.menu_book_rounded, Color(0xFF8A43C6)),
       _TimetableLesson(2, '09:15 – 10:00', 'Science', 'Mr. Sharma', 'Room 204',
           Icons.science_rounded, Color(0xFF07966C)),
       _TimetableLesson(3, '10:20 – 11:05', 'Mathematics', 'Ms. Rao', 'Room 204',
@@ -3795,8 +3876,8 @@ class _TimetablePageState extends State<TimetablePage> {
           Icons.calculate_rounded, Color(0xFF3157C8)),
       _TimetableLesson(3, '10:20 – 11:05', 'Science', 'Mr. Sharma', 'Room 204',
           Icons.science_rounded, Color(0xFF07966C)),
-      _TimetableLesson(4, '11:05 – 11:50', 'English', 'Ms. Wilson', 'Room 204',
-          Icons.menu_book_rounded, Color(0xFF8A43C6)),
+      _TimetableLesson(4, '11:05 – 11:50', 'English', 'Ms. Fernandes',
+          'Room 204', Icons.menu_book_rounded, Color(0xFF8A43C6)),
       _TimetableLesson(5, '12:30 – 01:15', 'Computer Lab', 'Mr. Reddy',
           'Computer Lab', Icons.memory_rounded, Color(0xFF097A9B)),
       _TimetableLesson(6, '01:15 – 02:00', 'Library', 'Mrs. Joseph',
@@ -3805,8 +3886,8 @@ class _TimetablePageState extends State<TimetablePage> {
     DateTime.friday: [
       _TimetableLesson(1, '08:30 – 09:15', 'Mathematics', 'Ms. Rao', 'Room 204',
           Icons.calculate_rounded, Color(0xFF3157C8)),
-      _TimetableLesson(2, '09:15 – 10:00', 'English', 'Ms. Wilson', 'Room 204',
-          Icons.menu_book_rounded, Color(0xFF8A43C6)),
+      _TimetableLesson(2, '09:15 – 10:00', 'English', 'Ms. Fernandes',
+          'Room 204', Icons.menu_book_rounded, Color(0xFF8A43C6)),
       _TimetableLesson(3, '10:20 – 11:05', 'Social Studies', 'Ms. Khan',
           'Room 204', Icons.public_rounded, Color(0xFFD57912)),
       _TimetableLesson(4, '11:05 – 11:50', 'Science', 'Mr. Sharma', 'Room 204',
@@ -3902,7 +3983,7 @@ class _TimetablePageState extends State<TimetablePage> {
                     const SizedBox(height: 2),
                     Text(DateFormat('dd MMMM yyyy').format(_selectedDate),
                         style: const TextStyle(
-                            color: Color(0xFF64748B), fontSize: 11)),
+                            color: Color(0xFF64748B), fontSize: 12.5)),
                   ]),
             ),
             if (!_sameDay(_selectedDate, today))
@@ -3975,11 +4056,11 @@ class _TimetableHero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(21),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF182C4F), Color(0xFF205A8D), Color(0xFF168A8C)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(27),
           boxShadow: [
             BoxShadow(
@@ -4001,19 +4082,23 @@ class _TimetableHero extends StatelessWidget {
                   color: Colors.white, size: 26),
             ),
             const SizedBox(width: 11),
-            const Expanded(
+            Expanded(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('MARCUS’S SCHEDULE',
-                        style: TextStyle(
+                    Text(
+                        '${(context.read<ParentBloc>().state as ParentReady).student.name.toUpperCase()}’S SCHEDULE',
+                        style: const TextStyle(
                             color: Colors.white60,
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1)),
-                    SizedBox(height: 3),
-                    Text('Grade 11 · Section B',
-                        style: TextStyle(
+                    const SizedBox(height: 3),
+                    Text(
+                        (context.read<ParentBloc>().state as ParentReady)
+                            .student
+                            .className,
+                        style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w900)),
@@ -4029,7 +4114,7 @@ class _TimetableHero extends StatelessWidget {
                 child: const Text('TODAY',
                     style: TextStyle(
                         color: Color(0xFF8DF0D3),
-                        fontSize: 9,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w900)),
               ),
           ]),
@@ -4040,7 +4125,7 @@ class _TimetableHero extends StatelessWidget {
                   fontSize: 25,
                   fontWeight: FontWeight.w900)),
           Text(DateFormat('dd MMMM yyyy').format(selectedDate),
-              style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              style: const TextStyle(color: Colors.white60, fontSize: 12.5)),
           const SizedBox(height: 17),
           Row(children: [
             _TimetableHeroDetail(
@@ -4067,7 +4152,7 @@ class _TimetableHeroDetail extends StatelessWidget {
         Text(text,
             style: const TextStyle(
                 color: Colors.white70,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700)),
       ]);
 }
@@ -4115,7 +4200,7 @@ class _TimetableWeekPicker extends StatelessWidget {
                 '${DateFormat('dd MMM').format(weekDays.first)} – ${DateFormat('dd MMM yyyy').format(weekDays.last)}',
                 textAlign: TextAlign.center,
                 style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
               ),
             ),
             IconButton(
@@ -4160,7 +4245,7 @@ class _TimetableWeekPicker extends StatelessWidget {
                                 : weekend
                                     ? const Color(0xFFD14A45)
                                     : const Color(0xFF64748B),
-                            fontSize: 9,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
                     Text('${date.day}',
@@ -4219,7 +4304,7 @@ class _TimetableLessonCard extends StatelessWidget {
               Text('PERIOD',
                   style: TextStyle(
                       color: lesson.color,
-                      fontSize: 7,
+                      fontSize: 11,
                       fontWeight: FontWeight.w900)),
             ]),
           ),
@@ -4252,7 +4337,7 @@ class _TimetableLessonCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Text(lesson.teacher,
                     style: const TextStyle(
-                        color: Color(0xFF64748B), fontSize: 10)),
+                        color: Color(0xFF64748B), fontSize: 12)),
                 const SizedBox(width: 10),
                 const Icon(Icons.location_on_outlined,
                     color: Color(0xFF94A3B8), size: 14),
@@ -4261,7 +4346,7 @@ class _TimetableLessonCard extends StatelessWidget {
                   child: Text(lesson.room,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          color: Color(0xFF64748B), fontSize: 10)),
+                          color: Color(0xFF64748B), fontSize: 12)),
                 ),
               ]),
             ]),
@@ -4271,7 +4356,7 @@ class _TimetableLessonCard extends StatelessWidget {
               textAlign: TextAlign.right,
               style: const TextStyle(
                   color: Color(0xFF475569),
-                  fontSize: 9,
+                  fontSize: 11.5,
                   height: 1.5,
                   fontWeight: FontWeight.w700)),
         ]),
@@ -4299,7 +4384,7 @@ class _TimetableBreakRow extends StatelessWidget {
           Text('$title  ·  $time',
               style: const TextStyle(
                   color: Color(0xFF64748B),
-                  fontSize: 9,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700)),
           const SizedBox(width: 9),
           const Expanded(child: Divider()),
@@ -4347,7 +4432,7 @@ class _NoTimetableState extends StatelessWidget {
                     : 'The school has not published periods for this date.',
             textAlign: TextAlign.center,
             style: const TextStyle(
-                color: Color(0xFF64748B), fontSize: 11, height: 1.4),
+                color: Color(0xFF64748B), fontSize: 12.5, height: 1.4),
           ),
         ]),
       );
@@ -4434,7 +4519,7 @@ class _TransportPageState extends State<TransportPage> {
                 Text('GPS active',
                     style: TextStyle(
                         color: Color(0xFF07966C),
-                        fontSize: 9,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w800)),
               ]),
             ),
@@ -4476,11 +4561,11 @@ class _TransportHeader extends StatelessWidget {
         padding: const EdgeInsets.all(21),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(27),
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF112E38), Color(0xFF087D68), Color(0xFF20AA84)],
-          ),
+          ))),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF087D68).withValues(alpha: .24),
@@ -4489,21 +4574,21 @@ class _TransportHeader extends StatelessWidget {
             ),
           ],
         ),
-        child: const Row(children: [
-          CircleAvatar(
+        child: Row(children: [
+          const CircleAvatar(
             radius: 29,
             backgroundColor: Colors.white12,
             child: Icon(Icons.directions_bus_filled_rounded,
                 color: Colors.white, size: 31),
           ),
-          SizedBox(width: 13),
+          const SizedBox(width: 13),
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('MARCUS’S SCHOOL BUS',
                   style: TextStyle(
                       color: Colors.white60,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1)),
               SizedBox(height: 4),
@@ -4513,7 +4598,7 @@ class _TransportHeader extends StatelessWidget {
                       fontSize: 20,
                       fontWeight: FontWeight.w900)),
               Text('TS 09 AB 2412 · GPS connected',
-                  style: TextStyle(color: Colors.white70, fontSize: 11)),
+                  style: TextStyle(color: Colors.white70, fontSize: 12.5)),
             ]),
           ),
           Icon(Icons.verified_rounded, color: Color(0xFF87E7CA), size: 23),
@@ -4595,7 +4680,7 @@ class _JourneyChoice extends StatelessWidget {
                       color: selected
                           ? const Color(0xFF183F3B)
                           : const Color(0xFF64748B),
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w800)),
             ]),
           ),
@@ -4645,7 +4730,7 @@ class _JourneyStatusCard extends StatelessWidget {
                             ? 'Started from depot at 6:50 AM'
                             : 'Starts from school at 2:45 PM',
                         style: const TextStyle(
-                            color: Color(0xFF64748B), fontSize: 10)),
+                            color: Color(0xFF64748B), fontSize: 12)),
                   ]),
             ),
             Container(
@@ -4658,7 +4743,7 @@ class _JourneyStatusCard extends StatelessWidget {
             Text(morning ? 'LIVE' : 'READY',
                 style: const TextStyle(
                     color: Color(0xFF07966C),
-                    fontSize: 9,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w900)),
           ]),
           const SizedBox(height: 15),
@@ -4709,7 +4794,7 @@ class _JourneyMetric extends StatelessWidget {
           Text(label,
               style: const TextStyle(
                   color: Color(0xFF94A3B8),
-                  fontSize: 8,
+                  fontSize: 11,
                   fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
           Row(children: [
@@ -4720,7 +4805,7 @@ class _JourneyMetric extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w900)),
+                      fontSize: 12.5, fontWeight: FontWeight.w900)),
             ),
           ]),
         ],
@@ -4762,8 +4847,8 @@ class _LiveTrackingPreview extends StatelessWidget {
                       color: Color(0xFF087D68), size: 14),
                   SizedBox(width: 5),
                   Text('Live GPS map',
-                      style:
-                          TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+                      style: TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w900)),
                 ]),
               ),
             ),
@@ -4792,9 +4877,9 @@ class _StudentStopCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             colors: [Color(0xFFFFF5DE), Color(0xFFFFFAF0)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(21),
           border: Border.all(color: const Color(0xFFF0D494)),
         ),
@@ -4813,7 +4898,7 @@ class _StudentStopCard extends StatelessWidget {
               const Text('YOUR ASSIGNED STOP',
                   style: TextStyle(
                       color: Color(0xFFB66B08),
-                      fontSize: 8,
+                      fontSize: 11,
                       fontWeight: FontWeight.w900,
                       letterSpacing: .7)),
               const SizedBox(height: 3),
@@ -4824,7 +4909,7 @@ class _StudentStopCard extends StatelessWidget {
                       ? 'Bus arrives in approximately 6 minutes'
                       : 'Expected drop at 3:18 PM',
                   style:
-                      const TextStyle(color: Color(0xFF745D38), fontSize: 10)),
+                      const TextStyle(color: Color(0xFF745D38), fontSize: 12)),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -4836,7 +4921,7 @@ class _StudentStopCard extends StatelessWidget {
             Text(morning ? 'AM' : 'PM',
                 style: const TextStyle(
                     color: Color(0xFFB66B08),
-                    fontSize: 9,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w800)),
           ]),
         ]),
@@ -4910,7 +4995,7 @@ class _BusRouteTimeline extends StatelessWidget {
                                               color: current
                                                   ? const Color(0xFF1E3A65)
                                                   : const Color(0xFF334155),
-                                              fontSize: 11,
+                                              fontSize: 12.5,
                                               fontWeight:
                                                   current || stop.isStudentStop
                                                       ? FontWeight.w900
@@ -4929,23 +5014,23 @@ class _BusRouteTimeline extends StatelessWidget {
                                         child: const Text('BUS HERE',
                                             style: TextStyle(
                                                 color: Color(0xFF3157C8),
-                                                fontSize: 7,
+                                                fontSize: 11,
                                                 fontWeight: FontWeight.w900)),
                                       ),
                                     ],
                                   ]),
                                   if (stop.isStudentStop)
-                                    const Text('Marcus’s pickup / drop point',
+                                    const Text('Vihaan’s pickup / drop point',
                                         style: TextStyle(
                                             color: Color(0xFFB66B08),
-                                            fontSize: 8)),
+                                            fontSize: 11)),
                                 ]),
                           ),
                           Text(stop.time,
                               style: TextStyle(
                                   color:
                                       current ? color : const Color(0xFF64748B),
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: current
                                       ? FontWeight.w900
                                       : FontWeight.w700)),
@@ -4988,7 +5073,7 @@ class _BusDetailsCard extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.w900)),
                     Text('Registration TS 09 AB 2412',
-                        style: TextStyle(color: Colors.white54, fontSize: 10)),
+                        style: TextStyle(color: Colors.white54, fontSize: 12)),
                   ]),
             ),
             Icon(Icons.gps_fixed_rounded, color: Color(0xFF82DFC4), size: 20),
@@ -5021,13 +5106,13 @@ class _DarkBusMetric extends StatelessWidget {
           Text(label,
               style: const TextStyle(
                   color: Colors.white38,
-                  fontSize: 7,
+                  fontSize: 11,
                   fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
           Text(value,
               style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 9,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700)),
         ],
       );
@@ -5095,12 +5180,12 @@ class _CrewMember extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w900)),
               Text(role,
-                  style:
-                      const TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+                  style: const TextStyle(
+                      color: Color(0xFF64748B), fontSize: 11.5)),
               const SizedBox(height: 3),
               Text(phone,
                   style: TextStyle(
-                      color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+                      color: color, fontSize: 12, fontWeight: FontWeight.w800)),
             ]),
           ),
           Container(
@@ -5187,7 +5272,7 @@ class _LiveBusTrackingPageState extends State<_LiveBusTrackingPage> {
                         Text('GPS LIVE',
                             style: TextStyle(
                                 color: Color(0xFF07966C),
-                                fontSize: 9,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w900)),
                       ]),
                     ),
@@ -5205,7 +5290,7 @@ class _LiveBusTrackingPageState extends State<_LiveBusTrackingPage> {
                       child: Text(DateFormat('hh:mm:ss a').format(_lastUpdated),
                           style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 9,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w800)),
                     ),
                   ),
@@ -5236,14 +5321,15 @@ class _LiveBusTrackingPageState extends State<_LiveBusTrackingPage> {
                                         ? 'Approaching Central Park Stop'
                                         : 'Waiting at Orison School Campus',
                                     style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w900)),
                                 Text(
                                     widget.morning
                                         ? '1.8 km away · Normal traffic'
                                         : 'Evening trip starts at 2:45 PM',
                                     style: const TextStyle(
-                                        color: Color(0xFF64748B), fontSize: 9)),
+                                        color: Color(0xFF64748B),
+                                        fontSize: 11.5)),
                               ]),
                         ),
                         Column(children: [
@@ -5256,7 +5342,7 @@ class _LiveBusTrackingPageState extends State<_LiveBusTrackingPage> {
                           Text(widget.morning ? 'MIN' : 'MIN',
                               style: const TextStyle(
                                   color: Color(0xFFD57912),
-                                  fontSize: 8,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w900)),
                         ]),
                       ]),
@@ -5315,7 +5401,7 @@ class _TransportMapPainter extends CustomPainter {
     canvas.drawCircle(
         busPosition, 16, Paint()..color = Colors.white.withValues(alpha: .95));
     canvas.drawCircle(
-        busPosition, 11, Paint()..color = const Color(0xFFC91425));
+        busPosition, 11, Paint()..color = const Color(0xFF4338CA));
     canvas.drawCircle(Offset(size.width * .80, size.height * .29), 10,
         Paint()..color = Colors.white);
     canvas.drawCircle(Offset(size.width * .80, size.height * .29), 6,
@@ -5393,7 +5479,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       labelStyle: TextStyle(
                         color:
                             selected ? Colors.white : const Color(0xFF64748B),
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
                       side: BorderSide(
@@ -5418,7 +5504,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 ),
                 Text('${visible.length} notices',
                     style: const TextStyle(
-                        color: Color(0xFF64748B), fontSize: 10)),
+                        color: Color(0xFF64748B), fontSize: 12)),
               ]),
               const SizedBox(height: 11),
               if (visible.isEmpty)
@@ -5482,11 +5568,11 @@ class _NoticeCenterHero extends StatelessWidget {
         padding: const EdgeInsets.all(21),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(27),
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF261B35), Color(0xFF642652), Color(0xFFC53246)],
-          ),
+          ))),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF6A294F).withValues(alpha: .23),
@@ -5511,7 +5597,7 @@ class _NoticeCenterHero extends StatelessWidget {
                     Text('PARENT NOTICE CENTER',
                         style: TextStyle(
                             color: Colors.white60,
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1)),
                     SizedBox(height: 4),
@@ -5521,7 +5607,7 @@ class _NoticeCenterHero extends StatelessWidget {
                             fontSize: 20,
                             fontWeight: FontWeight.w900)),
                     Text('Official updates from Orison School',
-                        style: TextStyle(color: Colors.white70, fontSize: 10)),
+                        style: TextStyle(color: Colors.white70, fontSize: 12)),
                   ]),
             ),
           ]),
@@ -5585,7 +5671,7 @@ class _NoticeHeroMetric extends StatelessWidget {
           Expanded(
             child: Text(label,
                 maxLines: 2,
-                style: const TextStyle(color: Colors.white60, fontSize: 8)),
+                style: const TextStyle(color: Colors.white60, fontSize: 11)),
           ),
         ]),
       );
@@ -5653,7 +5739,7 @@ class _NoticeCard extends StatelessWidget {
                           child: Text(notice.category.toUpperCase(),
                               style: TextStyle(
                                   color: color,
-                                  fontSize: 7,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: .5)),
                         ),
@@ -5669,7 +5755,7 @@ class _NoticeCard extends StatelessWidget {
                             child: const Text('URGENT',
                                 style: TextStyle(
                                     color: Color(0xFFD14A45),
-                                    fontSize: 7,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w900)),
                           ),
                         ],
@@ -5698,7 +5784,7 @@ class _NoticeCard extends StatelessWidget {
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    color: Color(0xFF5F6C7B), fontSize: 10, height: 1.45)),
+                    color: Color(0xFF5F6C7B), fontSize: 12, height: 1.45)),
             const SizedBox(height: 12),
             Row(children: [
               const Icon(Icons.account_balance_outlined,
@@ -5707,8 +5793,8 @@ class _NoticeCard extends StatelessWidget {
               Expanded(
                 child: Text(notice.issuer,
                     overflow: TextOverflow.ellipsis,
-                    style:
-                        const TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+                    style: const TextStyle(
+                        color: Color(0xFF64748B), fontSize: 11.5)),
               ),
               if (notice.attachmentName != null) ...[
                 const Icon(Icons.attachment_rounded,
@@ -5718,7 +5804,7 @@ class _NoticeCard extends StatelessWidget {
               Text(_noticeTimeLabel(notice.time),
                   style: const TextStyle(
                       color: Color(0xFF64748B),
-                      fontSize: 9,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700)),
               const SizedBox(width: 4),
               const Icon(Icons.chevron_right_rounded,
@@ -5747,14 +5833,14 @@ class _NoticeDetailPage extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(21),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
+              gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
                   color.withValues(alpha: .95),
                   color.withValues(alpha: .7)
                 ],
-              ),
+              ))),
               borderRadius: BorderRadius.circular(25),
               boxShadow: [
                 BoxShadow(
@@ -5783,7 +5869,7 @@ class _NoticeDetailPage extends StatelessWidget {
                   child: Text(notice.priority.toUpperCase(),
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 8,
+                          fontSize: 11,
                           fontWeight: FontWeight.w900)),
                 ),
               ]),
@@ -5791,7 +5877,7 @@ class _NoticeDetailPage extends StatelessWidget {
               Text(notice.category.toUpperCase(),
                   style: const TextStyle(
                       color: Colors.white60,
-                      fontSize: 9,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w900,
                       letterSpacing: .9)),
               const SizedBox(height: 5),
@@ -5827,10 +5913,10 @@ class _NoticeDetailPage extends StatelessWidget {
                       children: [
                         Text(notice.issuer,
                             style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w900)),
+                                fontSize: 13, fontWeight: FontWeight.w900)),
                         Text(_noticeTimeLabel(notice.time),
                             style: const TextStyle(
-                                color: Color(0xFF64748B), fontSize: 9)),
+                                color: Color(0xFF64748B), fontSize: 11.5)),
                       ]),
                 ),
                 const Row(children: [
@@ -5840,7 +5926,7 @@ class _NoticeDetailPage extends StatelessWidget {
                   Text('Read',
                       style: TextStyle(
                           color: Color(0xFF07966C),
-                          fontSize: 9,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w800)),
                 ]),
               ]),
@@ -5868,12 +5954,12 @@ class _NoticeDetailPage extends StatelessWidget {
                           children: [
                             const Text('Attached document',
                                 style: TextStyle(
-                                    fontSize: 10, fontWeight: FontWeight.w900)),
+                                    fontSize: 12, fontWeight: FontWeight.w900)),
                             Text(notice.attachmentName!,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    color: Color(0xFF64748B), fontSize: 9)),
+                                    color: Color(0xFF64748B), fontSize: 11.5)),
                           ]),
                     ),
                     IconButton(
@@ -6003,7 +6089,7 @@ class _LeavePageState extends State<LeavePage> {
     final approved = requests.where((item) => item.status == 'Approved').length;
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F9),
-      appBar: AppBar(title: const Text('Student leave')),
+      appBar: AppBar(title: Text(tr('Student leave'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -6042,7 +6128,7 @@ class _LeavePageState extends State<LeavePage> {
                                 fontSize: 17, fontWeight: FontWeight.w900)),
                         Text('The class teacher will review this request',
                             style: TextStyle(
-                                color: Color(0xFF64748B), fontSize: 10)),
+                                color: Color(0xFF64748B), fontSize: 12)),
                       ]),
                 ),
               ]),
@@ -6100,7 +6186,7 @@ class _LeavePageState extends State<LeavePage> {
                   style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF3157C8)),
                   icon: const Icon(Icons.send_rounded, size: 18),
-                  label: const Text('Submit leave request'),
+                  label: Text(tr('Submit leave request')),
                 ),
               ),
             ]),
@@ -6110,7 +6196,7 @@ class _LeavePageState extends State<LeavePage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
           const Text('Current academic year',
-              style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+              style: TextStyle(color: Color(0xFF64748B), fontSize: 12.5)),
           const SizedBox(height: 11),
           Row(children: [
             Expanded(
@@ -6147,7 +6233,7 @@ class _LeavePageState extends State<LeavePage> {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             ),
             Text('${requests.length} requests',
-                style: const TextStyle(color: Color(0xFF64748B), fontSize: 10)),
+                style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
           ]),
           const SizedBox(height: 11),
           ...requests.map((request) => _LeaveRequestCard(request: request)),
@@ -6164,11 +6250,11 @@ class _LeaveHero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(21),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF253657), Color(0xFF3D6692), Color(0xFF28A18B)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(27),
           boxShadow: [
             BoxShadow(
@@ -6178,31 +6264,36 @@ class _LeaveHero extends StatelessWidget {
             ),
           ],
         ),
-        child: const Row(children: [
-          CircleAvatar(
+        child: Row(children: [
+          const CircleAvatar(
             radius: 27,
             backgroundColor: Colors.white12,
             child: Icon(Icons.medical_information_rounded,
                 color: Colors.white, size: 28),
           ),
-          SizedBox(width: 13),
+          const SizedBox(width: 13),
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('LEAVE REQUEST CENTER',
+              const Text('LEAVE REQUEST CENTER',
                   style: TextStyle(
                       color: Colors.white60,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1)),
-              SizedBox(height: 4),
-              Text('Marcus Thorne',
-                  style: TextStyle(
+              const SizedBox(height: 4),
+              Text(
+                  (context.read<ParentBloc>().state as ParentReady)
+                      .student
+                      .name,
+                  style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
                       fontWeight: FontWeight.w900)),
-              Text('Grade 11 · Section B · Roll 042',
-                  style: TextStyle(color: Colors.white70, fontSize: 11)),
+              Text(
+                  '${(context.read<ParentBloc>().state as ParentReady).student.className} · Roll ${(context.read<ParentBloc>().state as ParentReady).student.roll}',
+                  style:
+                      const TextStyle(color: Colors.white70, fontSize: 12.5)),
             ]),
           ),
         ]),
@@ -6222,12 +6313,12 @@ class _LeaveFieldLabel extends StatelessWidget {
           child: Text(number,
               style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 9,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w900)),
         ),
         const SizedBox(width: 7),
         Text(label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
       ]);
 }
 
@@ -6262,7 +6353,7 @@ class _LeaveDateSelector extends StatelessWidget {
                   child: Text('Tap to select start and end dates',
                       style: TextStyle(
                           color: Color(0xFF64748B),
-                          fontSize: 11,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700)),
                 ),
                 Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
@@ -6286,7 +6377,7 @@ class _LeaveDateSelector extends StatelessWidget {
                   child: Text('$days ${days == 1 ? 'day' : 'days'}',
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 9,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w900)),
                 ),
               ]),
@@ -6307,13 +6398,13 @@ class _LeaveDateValue extends StatelessWidget {
           Text(label,
               style: const TextStyle(
                   color: Color(0xFF7E9ABA),
-                  fontSize: 8,
+                  fontSize: 11,
                   fontWeight: FontWeight.w900)),
           const SizedBox(height: 3),
           Text(DateFormat('dd MMM').format(date),
               style: const TextStyle(
                   color: Color(0xFF253657),
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w900)),
         ],
       );
@@ -6358,13 +6449,13 @@ class _LeaveAttachmentField extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w800)),
+                      fontSize: 12.5, fontWeight: FontWeight.w800)),
               Text(
                   fileName == null
                       ? 'PDF, JPG or PNG · Medical proof if needed'
                       : 'Ready to submit',
-                  style:
-                      const TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+                  style: const TextStyle(
+                      color: Color(0xFF64748B), fontSize: 11.5)),
             ]),
           ),
           if (fileName != null)
@@ -6412,7 +6503,7 @@ class _LeaveSummaryCard extends StatelessWidget {
           Text(label,
               style: const TextStyle(
                   color: Color(0xFF64748B),
-                  fontSize: 9,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700)),
         ]),
       );
@@ -6464,7 +6555,7 @@ class _LeaveRequestCard extends StatelessWidget {
                 request.days == 1
                     ? shortDate.format(request.from)
                     : '${shortDate.format(request.from)} – ${shortDate.format(request.to)}',
-                style: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
+                style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
               ),
             ]),
           ),
@@ -6476,7 +6567,7 @@ class _LeaveRequestCard extends StatelessWidget {
             ),
             child: Text(request.status.toUpperCase(),
                 style: TextStyle(
-                    color: color, fontSize: 8, fontWeight: FontWeight.w900)),
+                    color: color, fontSize: 11, fontWeight: FontWeight.w900)),
           ),
         ]),
         const SizedBox(height: 12),
@@ -6493,7 +6584,7 @@ class _LeaveRequestCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(request.description,
               style: const TextStyle(
-                  color: Color(0xFF526173), fontSize: 10, height: 1.4)),
+                  color: Color(0xFF526173), fontSize: 12, height: 1.4)),
         ],
         if (request.attachmentName != null) ...[
           const SizedBox(height: 9),
@@ -6507,7 +6598,7 @@ class _LeaveRequestCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       color: Color(0xFF3157C8),
-                      fontSize: 9,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700)),
             ),
           ]),
@@ -6527,7 +6618,7 @@ class _LeaveHistoryMeta extends StatelessWidget {
         Icon(icon, color: const Color(0xFF94A3B8), size: 14),
         const SizedBox(width: 4),
         Text(text,
-            style: const TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+            style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5)),
       ]);
 }
 
@@ -6614,7 +6705,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final state = context.watch<ParentBloc>().state as ParentReady;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Parent profile'),
+        title: Text(tr('Parent profile')),
         actions: [
           TextButton(onPressed: _save, child: const Text('Save')),
           const SizedBox(width: 8),
@@ -6626,11 +6717,11 @@ class _ProfilePageState extends State<ProfilePage> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF19191D), Color(0xFF591016)],
-              ),
+              ))),
               borderRadius: BorderRadius.circular(24),
             ),
             child: Row(
@@ -6677,7 +6768,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           Text('Verified parent',
                               style: TextStyle(
                                   color: Color(0xFFB8F4D4),
-                                  fontSize: 11,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w700)),
                         ],
                       ),
@@ -6690,13 +6781,13 @@ class _ProfilePageState extends State<ProfilePage> {
                     Text('FAMILY ID',
                         style: TextStyle(
                             color: Colors.white38,
-                            fontSize: 8,
+                            fontSize: 11,
                             letterSpacing: 1)),
                     SizedBox(height: 3),
                     Text('OR-FM-1042',
                         style: TextStyle(
                             color: Colors.white,
-                            fontSize: 11,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700)),
                   ],
                 ),
@@ -6785,8 +6876,8 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
           const SizedBox(height: 20),
-          const _ProfileSectionTitle(
-              icon: Icons.school_outlined, title: 'Linked children'),
+          _ProfileSectionTitle(
+              icon: Icons.school_outlined, title: tr('Linked children')),
           const SizedBox(height: 9),
           Card(
             child: Column(
@@ -6798,7 +6889,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       leading: CircleAvatar(
                         backgroundColor: const Color(0xFFFFE9E9),
                         child: Text(child.name.characters.first,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 color: orisonRed, fontWeight: FontWeight.w800)),
                       ),
                       title: Text(child.name,
@@ -6825,8 +6916,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 5),
                   child: DropdownButtonFormField<String>(
                     initialValue: preferredLanguage,
-                    decoration: const InputDecoration(
-                        labelText: 'Preferred language',
+                    decoration: InputDecoration(
+                        labelText: tr('Preferred language'),
                         prefixIcon: Icon(Icons.language_outlined)),
                     items: const ['English', 'Telugu', 'Hindi']
                         .map((value) =>
@@ -6843,20 +6934,20 @@ class _ProfilePageState extends State<ProfilePage> {
                   value: pushNotifications,
                   onChanged: (value) =>
                       setState(() => pushNotifications = value),
-                  title: const Text('App notifications'),
+                  title: Text(tr('App notifications')),
                   subtitle: const Text('Notices, attendance and school alerts'),
                 ),
                 SwitchListTile.adaptive(
                   value: whatsAppUpdates,
                   onChanged: (value) => setState(() => whatsAppUpdates = value),
-                  title: const Text('WhatsApp updates'),
-                  subtitle: const Text('Fee reminders and urgent messages'),
+                  title: Text(tr('WhatsApp updates')),
+                  subtitle: Text(tr('Fee reminders and urgent messages')),
                 ),
                 SwitchListTile.adaptive(
                   value: emailUpdates,
                   onChanged: (value) => setState(() => emailUpdates = value),
-                  title: const Text('Email updates'),
-                  subtitle: const Text('Reports, receipts and newsletters'),
+                  title: Text(tr('Email updates')),
+                  subtitle: Text(tr('Reports, receipts and newsletters')),
                 ),
               ],
             ),
@@ -7072,7 +7163,7 @@ class _ExamComparisonPageState extends State<ExamComparisonPage> {
     final exams = _ExamsPageState._completedExams;
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7FA),
-      appBar: AppBar(title: const Text('Compare exams')),
+      appBar: AppBar(title: Text(tr('Compare exams'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -7090,7 +7181,7 @@ class _ExamComparisonPageState extends State<ExamComparisonPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('See how Marcus is progressing',
+                    Text('See how Vihaan is progressing',
                         style: TextStyle(
                             color: Color(0xFF342274),
                             fontSize: 16,
@@ -7100,7 +7191,7 @@ class _ExamComparisonPageState extends State<ExamComparisonPage> {
                         'Select any two completed exams for an instant analysis.',
                         style: TextStyle(
                             color: Color(0xFF6B5A9B),
-                            fontSize: 12,
+                            fontSize: 13,
                             height: 1.35)),
                   ],
                 ),
@@ -7167,11 +7258,11 @@ class _ExamCenterHero extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(
+        gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Color(0xFF24164B), Color(0xFF6B32C9), Color(0xFFEB5A45)],
-        ),
+        ))),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF4E2A96).withValues(alpha: .25),
@@ -7197,11 +7288,11 @@ class _ExamCenterHero extends StatelessWidget {
               Text('EXAM CENTER',
                   style: TextStyle(
                       color: Colors.white70,
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.4)),
               SizedBox(height: 2),
-              Text('Marcus\'s progress',
+              Text('Vihaan\'s progress',
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: 21,
@@ -7232,7 +7323,7 @@ class _ExamCenterHero extends StatelessWidget {
               const Text('NEXT EXAM',
                   style: TextStyle(
                       color: Colors.white60,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.1)),
               const SizedBox(height: 5),
@@ -7242,7 +7333,7 @@ class _ExamCenterHero extends StatelessWidget {
                       fontSize: 16,
                       fontWeight: FontWeight.w800)),
               Text(nextExam.dateLabel,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13)),
             ]),
             const Spacer(),
             Container(
@@ -7261,7 +7352,7 @@ class _ExamCenterHero extends StatelessWidget {
                 const Text('DAYS',
                     style: TextStyle(
                         color: Color(0xFF3A214E),
-                        fontSize: 9,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w900)),
               ]),
             ),
@@ -7315,7 +7406,7 @@ class _ExamSectionTitle extends StatelessWidget {
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             Text(subtitle,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
           ]),
         ),
       ]);
@@ -7378,7 +7469,7 @@ class _UpcomingExamCard extends StatelessWidget {
                           child: const Text('NEXT',
                               style: TextStyle(
                                   color: Color(0xFF6541E8),
-                                  fontSize: 9,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w900)),
                         ),
                     ]),
@@ -7390,7 +7481,7 @@ class _UpcomingExamCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text('${exam.subjects} subjects  •  ${exam.detail}',
                         style: TextStyle(
-                            color: Colors.grey.shade600, fontSize: 12)),
+                            color: Colors.grey.shade600, fontSize: 13)),
                   ]),
             ),
           ]),
@@ -7405,12 +7496,12 @@ class _UpcomingExamCard extends StatelessWidget {
               Expanded(
                 child: Text('Timetable is ready to view',
                     style:
-                        TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
               ),
               Text('View schedule',
                   style: TextStyle(
                       color: Color(0xFF6541E8),
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800)),
             ]),
           ],
@@ -7442,11 +7533,11 @@ class _CompletedExamCard extends StatelessWidget {
             width: 58,
             height: 68,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF07A77A), Color(0xFF087D68)],
-              ),
+              ))),
               borderRadius: BorderRadius.circular(16),
             ),
             child:
@@ -7459,7 +7550,7 @@ class _CompletedExamCard extends StatelessWidget {
               const Text('PERCENT',
                   style: TextStyle(
                       color: Colors.white70,
-                      fontSize: 7,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800)),
             ]),
           ),
@@ -7472,7 +7563,7 @@ class _CompletedExamCard extends StatelessWidget {
                       fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Text(exam.dateLabel,
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
               const SizedBox(height: 8),
               Row(children: [
                 Container(
@@ -7485,13 +7576,13 @@ class _CompletedExamCard extends StatelessWidget {
                   child: Text('Grade $grade',
                       style: const TextStyle(
                           color: Color(0xFF087D68),
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: 8),
                 Text('${exam.subjects} subjects',
                     style:
-                        TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                        TextStyle(color: Colors.grey.shade600, fontSize: 12.5)),
               ]),
             ]),
           ),
@@ -7563,7 +7654,7 @@ class _ExamComparisonCard extends StatelessWidget {
                       fontSize: 17,
                       fontWeight: FontWeight.w800)),
               Text('Auto-generated from published marks',
-                  style: TextStyle(color: Colors.white54, fontSize: 11)),
+                  style: TextStyle(color: Colors.white54, fontSize: 12.5)),
             ]),
           ),
         ]),
@@ -7596,11 +7687,11 @@ class _ExamComparisonCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
+            gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
               colors: difference >= 0
                   ? [const Color(0xFF0B745D), const Color(0xFF125046)]
                   : [const Color(0xFF9E453D), const Color(0xFF672F37)],
-            ),
+            ))),
             borderRadius: BorderRadius.circular(18),
           ),
           child: Row(children: [
@@ -7624,7 +7715,7 @@ class _ExamComparisonCard extends StatelessWidget {
                     Text(
                       '${current.average.toStringAsFixed(1)}% vs ${previous.average.toStringAsFixed(1)}% overall',
                       style:
-                          const TextStyle(color: Colors.white70, fontSize: 12),
+                          const TextStyle(color: Colors.white70, fontSize: 13),
                     ),
                   ]),
             ),
@@ -7673,7 +7764,7 @@ class _ExamComparisonCard extends StatelessWidget {
                     color: Colors.white, fontWeight: FontWeight.w800)),
           ),
           Text('${current.name.replaceAll(' Examination', '')}  /  Previous',
-              style: const TextStyle(color: Colors.white38, fontSize: 9)),
+              style: const TextStyle(color: Colors.white38, fontSize: 11.5)),
         ]),
         const SizedBox(height: 10),
         ...changes.map((entry) => _ExamScoreRow(
@@ -7700,7 +7791,7 @@ class _ExamComparisonCard extends StatelessWidget {
                 child: Text(
                   '${declined.first.key} decreased by ${declined.first.value.abs()} marks. A focused weekly revision plan can help recover this gap before ${_ExamsPageState._upcomingExams.first.name}.',
                   style: const TextStyle(
-                      color: Colors.white70, fontSize: 12, height: 1.4),
+                      color: Colors.white70, fontSize: 13, height: 1.4),
                 ),
               ),
             ]),
@@ -7732,7 +7823,7 @@ class _ExamSelectField extends StatelessWidget {
           Text(label,
               style: const TextStyle(
                   color: Colors.white38,
-                  fontSize: 9,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: .7)),
           const SizedBox(height: 6),
@@ -7751,7 +7842,7 @@ class _ExamSelectField extends StatelessWidget {
                 iconEnabledColor: Colors.white54,
                 style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 11,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700),
                 items: exams.asMap().entries.map((entry) {
                   return DropdownMenuItem<int>(
@@ -7795,7 +7886,7 @@ class _ExamInsightTile extends StatelessWidget {
           Text(label,
               style: const TextStyle(
                   color: Colors.white38,
-                  fontSize: 8,
+                  fontSize: 11,
                   fontWeight: FontWeight.w900)),
           const SizedBox(height: 3),
           Text(title,
@@ -7803,7 +7894,7 @@ class _ExamInsightTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 11,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w800)),
         ]),
       );
@@ -7832,7 +7923,7 @@ class _ExamScoreRow extends StatelessWidget {
           child: Text(subject,
               style: const TextStyle(
                   color: Colors.white70,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600)),
         ),
         SizedBox(
@@ -7841,7 +7932,7 @@ class _ExamScoreRow extends StatelessWidget {
               textAlign: TextAlign.right,
               style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800)),
         ),
         const SizedBox(width: 9),
@@ -7855,7 +7946,7 @@ class _ExamScoreRow extends StatelessWidget {
           child: Text('${change >= 0 ? '+' : ''}$change',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  color: color, fontSize: 10, fontWeight: FontWeight.w900)),
+                  color: color, fontSize: 12, fontWeight: FontWeight.w900)),
         ),
       ]),
     );
@@ -7910,7 +8001,7 @@ class HallTicketsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF6F8FA),
-        appBar: AppBar(title: const Text('Hall tickets')),
+        appBar: AppBar(title: Text(tr('Hall tickets'))),
         body: BlocBuilder<ParentBloc, ParentState>(
           builder: (context, state) {
             final ready = state as ParentReady;
@@ -7931,7 +8022,7 @@ class HallTicketsPage extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
               children: [
-                const _HallTicketHero(),
+                _HallTicketHero(student: ready.student),
                 if (blocked) ...[
                   const SizedBox(height: 16),
                   _HallTicketFeeWarning(
@@ -7940,8 +8031,8 @@ class HallTicketsPage extends StatelessWidget {
                     onPay: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const _ParentModulePage(
-                          title: 'Fees',
+                        builder: (_) => _ParentModulePage(
+                          title: tr('Fees'),
                           child: FeesPage(),
                         ),
                       ),
@@ -7962,8 +8053,9 @@ class HallTicketsPage extends StatelessWidget {
                       : () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const _HallTicketDetailPage(
+                              builder: (_) => _HallTicketDetailPage(
                                 exam: _unitTestThreeTicket,
+                                student: ready.student,
                               ),
                             ),
                           ),
@@ -7976,7 +8068,7 @@ class HallTicketsPage extends StatelessWidget {
                         TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 4),
                 const Text('View entry passes from completed examinations',
-                    style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+                    style: TextStyle(color: Color(0xFF64748B), fontSize: 12.5)),
                 const SizedBox(height: 11),
                 _HallTicketCard(
                   exam: _termOneTicket,
@@ -7986,8 +8078,9 @@ class HallTicketsPage extends StatelessWidget {
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const _HallTicketDetailPage(
+                      builder: (_) => _HallTicketDetailPage(
                         exam: _termOneTicket,
+                        student: ready.student,
                         previous: true,
                       ),
                     ),
@@ -8002,8 +8095,9 @@ class HallTicketsPage extends StatelessWidget {
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const _HallTicketDetailPage(
+                      builder: (_) => _HallTicketDetailPage(
                         exam: _unitTestTwoTicket,
+                        student: ready.student,
                         previous: true,
                       ),
                     ),
@@ -8052,17 +8146,18 @@ class _HallTicketPaper {
 }
 
 class _HallTicketHero extends StatelessWidget {
-  const _HallTicketHero();
+  const _HallTicketHero({required this.student});
+  final Student student;
 
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(21),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF123D57), Color(0xFF087D87), Color(0xFF19A790)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(26),
           boxShadow: [
             BoxShadow(
@@ -8072,30 +8167,31 @@ class _HallTicketHero extends StatelessWidget {
             ),
           ],
         ),
-        child: const Row(children: [
-          CircleAvatar(
+        child: Row(children: [
+          const CircleAvatar(
             radius: 27,
             backgroundColor: Colors.white12,
             child: Icon(Icons.badge_rounded, color: Colors.white, size: 29),
           ),
-          SizedBox(width: 13),
+          const SizedBox(width: 13),
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('EXAM ENTRY PASSES',
+              const Text('EXAM ENTRY PASSES',
                   style: TextStyle(
                       color: Colors.white60,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1)),
-              SizedBox(height: 4),
-              Text('Marcus Thorne',
-                  style: TextStyle(
+              const SizedBox(height: 4),
+              Text(student.name,
+                  style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
                       fontWeight: FontWeight.w900)),
-              Text('Grade 11 · Section B · Roll 042',
-                  style: TextStyle(color: Colors.white70, fontSize: 11)),
+              Text('${student.className} · Roll ${student.roll}',
+                  style:
+                      const TextStyle(color: Colors.white70, fontSize: 12.5)),
             ]),
           ),
         ]),
@@ -8116,9 +8212,9 @@ class _HallTicketFeeWarning extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             colors: [Color(0xFFFFECEB), Color(0xFFFFF6F0)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: const Color(0xFFF1A7A1)),
         ),
@@ -8143,7 +8239,7 @@ class _HallTicketFeeWarning extends StatelessWidget {
           Text(
             'Tuition fee payment of ${money.format(amount)} is overdue by $overdueDays days. Clear the overdue tuition fee to generate the current hall ticket.',
             style: const TextStyle(
-                color: Color(0xFF85403B), fontSize: 12, height: 1.45),
+                color: Color(0xFF85403B), fontSize: 13, height: 1.45),
           ),
           const SizedBox(height: 13),
           SizedBox(
@@ -8204,10 +8300,12 @@ class _HallTicketCard extends StatelessWidget {
               const SizedBox(height: 3),
               Text(exam.dates,
                   style: TextStyle(
-                      color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+                      color: color,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700)),
               Text(exam.venue,
                   style:
-                      const TextStyle(color: Color(0xFF64748B), fontSize: 10)),
+                      const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
             ]),
           ),
           Container(
@@ -8218,7 +8316,7 @@ class _HallTicketCard extends StatelessWidget {
             ),
             child: Text(status,
                 style: TextStyle(
-                    color: color, fontSize: 8, fontWeight: FontWeight.w900)),
+                    color: color, fontSize: 11, fontWeight: FontWeight.w900)),
           ),
         ]),
         if (available) ...[
@@ -8267,7 +8365,7 @@ class _ExamSchedulePanel extends StatelessWidget {
                             fontSize: 16, fontWeight: FontWeight.w900)),
                     Text('Subject-wise dates and reporting time',
                         style:
-                            TextStyle(color: Color(0xFF64748B), fontSize: 10)),
+                            TextStyle(color: Color(0xFF64748B), fontSize: 12)),
                   ]),
             ),
           ]),
@@ -8294,18 +8392,18 @@ class _ExamSchedulePanel extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           color: Color(0xFF087D87),
-                          fontSize: 9,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w900)),
                 ),
                 const SizedBox(width: 11),
                 Expanded(
                   child: Text(paper.subject,
                       style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w800)),
+                          fontSize: 13, fontWeight: FontWeight.w800)),
                 ),
                 Text(paper.time,
-                    style:
-                        const TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+                    style: const TextStyle(
+                        color: Color(0xFF64748B), fontSize: 11.5)),
               ]),
             );
           }),
@@ -8314,8 +8412,10 @@ class _ExamSchedulePanel extends StatelessWidget {
 }
 
 class _HallTicketDetailPage extends StatelessWidget {
-  const _HallTicketDetailPage({required this.exam, this.previous = false});
+  const _HallTicketDetailPage(
+      {required this.exam, required this.student, this.previous = false});
   final _HallTicketExam exam;
+  final Student student;
   final bool previous;
 
   @override
@@ -8344,19 +8444,16 @@ class _HallTicketDetailPage extends StatelessWidget {
                 Text('${exam.title.toUpperCase()} · HALL TICKET',
                     style: TextStyle(
                         color: Color(0xFF087D87),
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: .7)),
                 const SizedBox(height: 20),
                 const Divider(height: 1),
                 const SizedBox(height: 12),
-                const _ReceiptDetailRow(
-                    label: 'Student', value: 'Marcus Thorne'),
-                const _ReceiptDetailRow(
-                    label: 'Admission no.', value: 'EP-2024-0812'),
-                const _ReceiptDetailRow(
-                    label: 'Class', value: 'Grade 11 · Section B'),
-                const _ReceiptDetailRow(label: 'Roll number', value: '042'),
+                _ReceiptDetailRow(label: 'Student', value: student.name),
+                _ReceiptDetailRow(label: 'Admission no.', value: student.id),
+                _ReceiptDetailRow(label: 'Class', value: student.className),
+                _ReceiptDetailRow(label: 'Roll number', value: student.roll),
                 _ReceiptDetailRow(label: 'Exam dates', value: exam.dates),
                 _ReceiptDetailRow(label: 'Exam venue', value: exam.venue),
                 const SizedBox(height: 14),
@@ -8377,7 +8474,7 @@ class _HallTicketDetailPage extends StatelessWidget {
                               : 'Valid digital hall ticket · School verified',
                           style: TextStyle(
                               color: Color(0xFF087D87),
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: FontWeight.w800)),
                     ),
                   ]),
@@ -8506,7 +8603,7 @@ class _HelpDeskPageState extends State<HelpDeskPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF6F7F9),
-        appBar: AppBar(title: const Text('Parent help desk')),
+        appBar: AppBar(title: Text(tr('Parent help desk'))),
         body: BlocBuilder<ParentBloc, ParentState>(builder: (context, state) {
           final ready = state as ParentReady;
           final requests = ready.data.helpRequests;
@@ -8527,7 +8624,7 @@ class _HelpDeskPageState extends State<HelpDeskPage> {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
               const Text('Select the service you need',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12.5)),
               const SizedBox(height: 11),
               Row(children: [
                 Expanded(
@@ -8634,7 +8731,7 @@ class _HelpDeskPageState extends State<HelpDeskPage> {
                 ),
                 Text('${requests.length} total',
                     style: const TextStyle(
-                        color: Color(0xFF64748B), fontSize: 10)),
+                        color: Color(0xFF64748B), fontSize: 12)),
               ]),
               const SizedBox(height: 11),
               ...requests.map((request) => _HelpRequestCard(request: request)),
@@ -8653,7 +8750,7 @@ class _HelpDeskPageState extends State<HelpDeskPage> {
                     child: Text(
                       'Help desk hours: Monday–Saturday, 8:30 AM–6:00 PM. Urgent app issues are monitored continuously.',
                       style: TextStyle(
-                          color: Color(0xFF466573), fontSize: 10, height: 1.4),
+                          color: Color(0xFF466573), fontSize: 12, height: 1.4),
                     ),
                   ),
                 ]),
@@ -8672,11 +8769,11 @@ class _HelpDeskHero extends StatelessWidget {
         padding: const EdgeInsets.all(21),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(27),
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF1E2440), Color(0xFF3E4389), Color(0xFF7850B5)],
-          ),
+          ))),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF45468B).withValues(alpha: .23),
@@ -8699,7 +8796,7 @@ class _HelpDeskHero extends StatelessWidget {
               Text('ORISON PARENT SUPPORT',
                   style: TextStyle(
                       color: Colors.white60,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1)),
               SizedBox(height: 4),
@@ -8709,7 +8806,7 @@ class _HelpDeskHero extends StatelessWidget {
                       fontSize: 20,
                       fontWeight: FontWeight.w900)),
               Text('Academic guidance and technical assistance',
-                  style: TextStyle(color: Colors.white70, fontSize: 10)),
+                  style: TextStyle(color: Colors.white70, fontSize: 12)),
             ]),
           ),
           Icon(Icons.verified_user_rounded, color: Color(0xFFD2C2FF), size: 23),
@@ -8771,12 +8868,12 @@ class _HelpServiceCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(title,
                 style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
             const SizedBox(height: 3),
             Text(subtitle,
                 maxLines: 2,
                 style: const TextStyle(
-                    color: Color(0xFF64748B), fontSize: 9, height: 1.35)),
+                    color: Color(0xFF64748B), fontSize: 11.5, height: 1.35)),
           ]),
         ),
       );
@@ -8826,7 +8923,7 @@ class _AcademicCallbackForm extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           const Text('Preferred callback time',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           ...callbackTimes.map((time) => Padding(
                 padding: const EdgeInsets.only(bottom: 7),
@@ -8857,7 +8954,7 @@ class _AcademicCallbackForm extends StatelessWidget {
                       Expanded(
                         child: Text(time,
                             style: const TextStyle(
-                                fontSize: 10, fontWeight: FontWeight.w700)),
+                                fontSize: 12, fontWeight: FontWeight.w700)),
                       ),
                       Icon(
                         callbackTime == time
@@ -8888,7 +8985,7 @@ class _AcademicCallbackForm extends StatelessWidget {
                 color: Color(0xFF64748B), size: 15),
             SizedBox(width: 5),
             Text('Callback number: +91 98765 43210',
-                style: TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+                style: TextStyle(color: Color(0xFF64748B), fontSize: 11.5)),
           ]),
           const SizedBox(height: 15),
           SizedBox(
@@ -8964,7 +9061,7 @@ class _AppSupportForm extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           const Text('Parent and student details',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           TextField(
             controller: parentName,
@@ -9011,7 +9108,7 @@ class _AppSupportForm extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           const Text('Issue urgency',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Row(children: [
             for (final item in ['Low', 'Normal', 'Urgent']) ...[
@@ -9106,7 +9203,7 @@ class _HelpFormShell extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(subtitle,
                         style: const TextStyle(
-                            color: Color(0xFF64748B), fontSize: 9)),
+                            color: Color(0xFF64748B), fontSize: 11.5)),
                   ]),
             ),
           ]),
@@ -9148,7 +9245,7 @@ class _PriorityChoice extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
                 color: selected ? color : const Color(0xFF64748B),
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w800)),
       ),
     );
@@ -9188,7 +9285,7 @@ class _HelpSummaryCard extends StatelessWidget {
           Text(label,
               style: const TextStyle(
                   color: Color(0xFF64748B),
-                  fontSize: 9,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700)),
         ]),
       );
@@ -9241,8 +9338,8 @@ class _HelpRequestCard extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w900)),
               Text('${request.kind} · ${request.id}',
-                  style:
-                      const TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+                  style: const TextStyle(
+                      color: Color(0xFF64748B), fontSize: 11.5)),
             ]),
           ),
           Container(
@@ -9253,7 +9350,7 @@ class _HelpRequestCard extends StatelessWidget {
             ),
             child: Text(request.status.toUpperCase(),
                 style: TextStyle(
-                    color: color, fontSize: 7, fontWeight: FontWeight.w900)),
+                    color: color, fontSize: 11, fontWeight: FontWeight.w900)),
           ),
         ]),
         const SizedBox(height: 11),
@@ -9261,7 +9358,30 @@ class _HelpRequestCard extends StatelessWidget {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-                color: Color(0xFF526173), fontSize: 10, height: 1.4)),
+                color: Color(0xFF526173), fontSize: 12, height: 1.4)),
+        if ((request.reply ?? '').isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: const Color(0xFF07966C).withValues(alpha: .07),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF07966C).withValues(alpha: .22)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Row(children: [
+                Icon(Icons.reply_rounded, size: 15, color: Color(0xFF07966C)),
+                SizedBox(width: 5),
+                Text('Reply from school',
+                    style: TextStyle(color: Color(0xFF07966C), fontSize: 11.5, fontWeight: FontWeight.w900)),
+              ]),
+              const SizedBox(height: 4),
+              Text(request.reply!,
+                  style: const TextStyle(color: Color(0xFF334155), fontSize: 12.5, height: 1.4)),
+            ]),
+          ),
+        ],
         if (!callback && request.parentName != null) ...[
           const SizedBox(height: 10),
           Container(
@@ -9279,7 +9399,7 @@ class _HelpRequestCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Color(0xFF3B2A47),
-                    fontSize: 9,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -9291,7 +9411,7 @@ class _HelpRequestCard extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text('+91 ${request.mobile}',
                         style: const TextStyle(
-                            color: Color(0xFF64748B), fontSize: 9)),
+                            color: Color(0xFF64748B), fontSize: 11.5)),
                   ]),
                 ],
               ],
@@ -9304,7 +9424,7 @@ class _HelpRequestCard extends StatelessWidget {
               color: Color(0xFF94A3B8), size: 14),
           const SizedBox(width: 4),
           Text(_noticeTimeLabel(request.createdAt),
-              style: const TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+              style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5)),
           if (request.preferredTime != null) ...[
             const SizedBox(width: 12),
             const Icon(Icons.phone_in_talk_outlined,
@@ -9315,7 +9435,7 @@ class _HelpRequestCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       color: Color(0xFF3157C8),
-                      fontSize: 9,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700)),
             ),
           ] else

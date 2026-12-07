@@ -296,15 +296,54 @@ class LeadershipCalendarEvent extends Equatable {
     required this.time,
     required this.location,
     required this.category,
+    required this.updatedByName,
+    required this.updatedByRole,
+    required this.updatedAt,
   });
 
   final String title;
   final String time;
   final String location;
   final String category;
+  final String updatedByName;
+  final String updatedByRole;
+  final String updatedAt;
 
   @override
-  List<Object?> get props => [title, time, location, category];
+  List<Object?> get props => [
+        title,
+        time,
+        location,
+        category,
+        updatedByName,
+        updatedByRole,
+        updatedAt,
+      ];
+}
+
+class OutstandingFeeStudent extends Equatable {
+  const OutstandingFeeStudent({
+    required this.admissionNumber,
+    required this.studentName,
+    required this.className,
+    required this.feeCategory,
+    required this.outstandingAmount,
+  });
+
+  final String admissionNumber;
+  final String studentName;
+  final String className;
+  final String feeCategory;
+  final double outstandingAmount;
+
+  @override
+  List<Object?> get props => [
+        admissionNumber,
+        studentName,
+        className,
+        feeCategory,
+        outstandingAmount,
+      ];
 }
 
 class LeadershipSnapshot extends Equatable {
@@ -317,6 +356,7 @@ class LeadershipSnapshot extends Equatable {
     required this.staffAttendance,
     required this.collectedToday,
     required this.outstandingFees,
+    required this.outstandingFeeStudents,
     required this.admissionConversion,
     required this.academicRiskStudents,
     required this.transportOnTime,
@@ -352,6 +392,7 @@ class LeadershipSnapshot extends Equatable {
   final double staffAttendance;
   final double collectedToday;
   final double outstandingFees;
+  final List<OutstandingFeeStudent> outstandingFeeStudents;
   final double admissionConversion;
   final int academicRiskStudents;
   final double transportOnTime;
@@ -391,6 +432,7 @@ class LeadershipSnapshot extends Equatable {
         staffAttendance: staffAttendance,
         collectedToday: collectedToday,
         outstandingFees: outstandingFees,
+        outstandingFeeStudents: outstandingFeeStudents,
         admissionConversion: admissionConversion,
         academicRiskStudents: academicRiskStudents,
         transportOnTime: transportOnTime,
@@ -430,6 +472,7 @@ class LeadershipSnapshot extends Equatable {
         staffAttendance,
         collectedToday,
         outstandingFees,
+        outstandingFeeStudents,
         admissionConversion,
         academicRiskStudents,
         transportOnTime,

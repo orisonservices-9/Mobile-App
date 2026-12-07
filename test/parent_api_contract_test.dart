@@ -12,8 +12,16 @@ void main() {
       '/api/parent/students/STU-42/notices/NTC-9/read',
     );
     expect(
-      ParentApiPaths.paymentProof('FEE-12'),
-      '/api/parent/fees/FEE-12/payment-proof',
+      ParentApiPaths.createPaymentOrder('FEE-12'),
+      '/api/parent/fees/FEE-12/razorpay-order',
+    );
+    expect(
+      ParentApiPaths.consentDecision('STU-42', 'CONS-1'),
+      '/api/parent/students/STU-42/consents/CONS-1/decision',
+    );
+    expect(
+      ParentApiPaths.conversations('STU-42'),
+      '/api/parent/students/STU-42/conversations',
     );
   });
 }

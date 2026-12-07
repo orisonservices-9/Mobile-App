@@ -1,5 +1,7 @@
 import 'package:file_picker/file_picker.dart';
+import '../look.dart';
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
@@ -8,7 +10,7 @@ import '../school_brand.dart';
 import '../state/teacher_bloc.dart';
 
 const _navy = Color(0xFF10203F);
-const _blue = SchoolBrand.teacherAccent;
+Color get _blue => SchoolBrand.teacherAccent;
 const _muted = Color(0xFF68758A);
 const _green = Color(0xFF00A878);
 final _dateFormat = DateFormat('dd MMM yyyy');
@@ -58,7 +60,7 @@ class _TeacherHomeworkWorkspacePageState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Assign homework')),
+        appBar: AppBar(title: Text(tr('Assign homework'))),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
@@ -166,7 +168,7 @@ class _TeacherHomeworkWorkspacePageState
                                   fontSize: 13, fontWeight: FontWeight.w900)),
                           SizedBox(height: 2),
                           Text('PDF, image or document · up to 5 files',
-                              style: TextStyle(fontSize: 10, color: _muted)),
+                              style: TextStyle(fontSize: 12, color: _muted)),
                         ],
                       ),
                     ),
@@ -187,7 +189,7 @@ class _TeacherHomeworkWorkspacePageState
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(children: [
-                            const Icon(Icons.description_outlined,
+                            Icon(Icons.description_outlined,
                                 color: _blue, size: 19),
                             const SizedBox(width: 8),
                             Expanded(
@@ -195,7 +197,7 @@ class _TeacherHomeworkWorkspacePageState
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.w700)),
                             ),
                             IconButton(
@@ -267,7 +269,7 @@ class _DynamicTeacherTimetablePageState
     final subjectCount = periods.map((item) => item.subject).toSet().length;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My timetable'),
+        title: Text(tr('My timetable')),
         actions: [
           IconButton(
             onPressed: () async {
@@ -320,7 +322,7 @@ class _DynamicTeacherTimetablePageState
                         Text(DateFormat('EEE').format(date).toUpperCase(),
                             style: TextStyle(
                                 color: selected ? Colors.white70 : _muted,
-                                fontSize: 9,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w800)),
                         const SizedBox(height: 5),
                         Text('${date.day}',
@@ -376,10 +378,10 @@ class _DynamicPeriodCard extends StatelessWidget {
               const Text('PERIOD',
                   style: TextStyle(
                       color: _muted,
-                      fontSize: 7.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800)),
               Text('${period.period}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: _blue, fontSize: 22, fontWeight: FontWeight.w900)),
             ]),
           ),
@@ -393,15 +395,17 @@ class _DynamicPeriodCard extends StatelessWidget {
                         fontSize: 14, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
                 Text(period.classLabel,
-                    style: const TextStyle(
-                        fontSize: 11,
+                    style: TextStyle(
+                        fontSize: 12.5,
                         color: _blue,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 5),
                 Text(
                   '${period.startTime} – ${period.endTime}  ·  ${period.room}',
-                  style: const TextStyle(fontSize: 10, color: _muted),
+                  style: const TextStyle(fontSize: 12, color: _muted),
                 ),
+                Text('${period.updatedByRole} · ${period.updatedAt}',
+                    style: const TextStyle(fontSize: 11, color: _muted)),
               ],
             ),
           ),
@@ -455,18 +459,18 @@ class _AdvancedStudentInsightsPageState
         : students.map((item) => item.performance).reduce((a, b) => a + b) /
             students.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Student insights')),
+      appBar: AppBar(title: Text(tr('Student insights'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Container(
             padding: const EdgeInsets.all(19),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [_navy, Color(0xFF71333D)],
-              ),
+              ))),
               borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
@@ -479,7 +483,7 @@ class _AdvancedStudentInsightsPageState
                   Text('CLASS NEEDING MOST SUPPORT',
                       style: TextStyle(
                           color: Color(0xFFD8DFEC),
-                          fontSize: 9,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w900,
                           letterSpacing: .8)),
                 ]),
@@ -493,7 +497,7 @@ class _AdvancedStudentInsightsPageState
                 Text(
                   '${_supportCount(priorityClass.id)} students need your attention across ${priorityClass.subjects.join(' and ')}.',
                   style: const TextStyle(
-                      color: Color(0xFFD8DFEC), fontSize: 11.5, height: 1.4),
+                      color: Color(0xFFD8DFEC), fontSize: 12.5, height: 1.4),
                 ),
               ],
             ),
@@ -538,7 +542,7 @@ class _AdvancedStudentInsightsPageState
                   const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           const SizedBox(height: 3),
           Text('Subjects: ${selectedClass.subjects.join(' · ')}',
-              style: const TextStyle(fontSize: 10.5, color: _muted)),
+              style: const TextStyle(fontSize: 12, color: _muted)),
           const SizedBox(height: 11),
           ...students.map((student) => _PerformanceStudentCard(
                 student: student,
@@ -586,7 +590,7 @@ class _PerformanceStudentCard extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w900)),
                 Text('Roll ${student.roll} · Attendance ${student.attendance}%',
-                    style: const TextStyle(fontSize: 9.5, color: _muted)),
+                    style: const TextStyle(fontSize: 11.5, color: _muted)),
               ],
             ),
           ),
@@ -604,7 +608,7 @@ class _PerformanceStudentCard extends StatelessWidget {
                 width: 118,
                 child: Text(subject,
                     style: const TextStyle(
-                        fontSize: 10.5, fontWeight: FontWeight.w700)),
+                        fontSize: 12, fontWeight: FontWeight.w700)),
               ),
               Expanded(
                 child: ClipRRect(
@@ -623,7 +627,7 @@ class _PerformanceStudentCard extends StatelessWidget {
                 child: Text('${score.round()}%',
                     textAlign: TextAlign.right,
                     style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 12,
                         color: scoreColor,
                         fontWeight: FontWeight.w900)),
               ),
@@ -640,7 +644,7 @@ class TeacherLessonPlansPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Lesson plans')),
+        appBar: AppBar(title: Text(tr('Lesson plans'))),
         body: BlocBuilder<TeacherBloc, TeacherState>(
           builder: (context, state) {
             if (state is! TeacherReady) {
@@ -711,18 +715,21 @@ class _LessonPlanCard extends StatelessWidget {
           _StatusTag(text: plan.status, color: color),
           const Spacer(),
           Text(plan.periodLabel,
-              style: const TextStyle(fontSize: 9.5, color: _muted)),
+              style: const TextStyle(fontSize: 11.5, color: _muted)),
         ]),
         const SizedBox(height: 11),
         Text(plan.lesson,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
         const SizedBox(height: 4),
         Text('${plan.classLabel} · ${plan.subject}',
-            style: const TextStyle(
-                fontSize: 10.5, color: _blue, fontWeight: FontWeight.w700)),
+            style: TextStyle(
+                fontSize: 12, color: _blue, fontWeight: FontWeight.w700)),
         const SizedBox(height: 9),
         Text(plan.objective,
-            style: const TextStyle(fontSize: 10.5, color: _muted, height: 1.4)),
+            style: const TextStyle(fontSize: 12, color: _muted, height: 1.4)),
+        const SizedBox(height: 5),
+        Text('Assigned by ${plan.assignedByRole}',
+            style: const TextStyle(fontSize: 11, color: _muted)),
         const SizedBox(height: 10),
         Row(children: [
           const Icon(Icons.timeline_rounded, size: 17, color: _muted),
@@ -730,7 +737,7 @@ class _LessonPlanCard extends StatelessWidget {
           Expanded(
             child: Text(
               '${_dateFormat.format(plan.startDate)} – ${_dateFormat.format(plan.endDate)}',
-              style: const TextStyle(fontSize: 10, color: _muted),
+              style: const TextStyle(fontSize: 12, color: _muted),
             ),
           ),
           if (!complete && plan.status != 'Upcoming')
@@ -760,11 +767,14 @@ class _TeacherLeavePageState extends State<TeacherLeavePage> {
       DateUtils.dateOnly(DateTime.now().add(const Duration(days: 1)));
   DateTime to = DateUtils.dateOnly(DateTime.now().add(const Duration(days: 1)));
   final reason = TextEditingController();
+  final handover = TextEditingController();
   String? attachment;
+  bool halfDay = false;
 
   @override
   void dispose() {
     reason.dispose();
+    handover.dispose();
     super.dispose();
   }
 
@@ -795,7 +805,7 @@ class _TeacherLeavePageState extends State<TeacherLeavePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Staff leave')),
+        appBar: AppBar(title: Text(tr('Staff leave'))),
         body: BlocBuilder<TeacherBloc, TeacherState>(
           builder: (context, state) {
             if (state is! TeacherReady) {
@@ -859,6 +869,17 @@ class _TeacherLeavePageState extends State<TeacherLeavePage> {
                   onTap: _selectRange,
                 ),
                 const SizedBox(height: 12),
+                SwitchListTile(
+                  value: halfDay,
+                  onChanged: (value) => setState(() => halfDay = value),
+                  title: const Text('Half-day leave',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  subtitle: const Text(
+                      'Administration will check affected periods and substitution.',
+                      style: TextStyle(fontSize: 11.5)),
+                ),
+                const SizedBox(height: 8),
                 TextField(
                   controller: reason,
                   minLines: 3,
@@ -867,6 +888,16 @@ class _TeacherLeavePageState extends State<TeacherLeavePage> {
                     labelText: 'Reason for leave',
                     alignLabelWithHint: true,
                     prefixIcon: Icon(Icons.notes_rounded),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: handover,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Class handover and suggested substitute',
+                    prefixIcon: Icon(Icons.swap_horiz_rounded),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -887,23 +918,25 @@ class _TeacherLeavePageState extends State<TeacherLeavePage> {
                     }
                     final request = TeacherLeaveRequest(
                       id: 'TL-${DateTime.now().millisecondsSinceEpoch}',
-                      type: type,
+                      type: halfDay ? 'Half-day $type' : type,
                       from: from,
                       to: to,
                       reason: reason.text.trim(),
                       status: 'Pending',
                       attachmentName: attachment,
+                      handoverNotes: handover.text.trim(),
                     );
                     context
                         .read<TeacherBloc>()
                         .add(TeacherLeaveSubmitted(request));
                     reason.clear();
+                    handover.clear();
                     setState(() => attachment = null);
                   },
                   style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(52)),
                   icon: const Icon(Icons.send_rounded),
-                  label: const Text('Submit leave request'),
+                  label: Text(tr('Submit leave request')),
                 ),
                 const SizedBox(height: 24),
                 const _FormLabel('Request history'),
@@ -952,17 +985,17 @@ class _LeaveHistoryCard extends StatelessWidget {
             children: [
               Text(request.type,
                   style: const TextStyle(
-                      fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      fontSize: 13.5, fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
               Text(
                 '${_dateFormat.format(request.from)} – ${_dateFormat.format(request.to)} · ${request.days} day(s)',
-                style: const TextStyle(fontSize: 9.5, color: _muted),
+                style: const TextStyle(fontSize: 11.5, color: _muted),
               ),
               if (request.attachmentName != null)
                 Text('Attachment: ${request.attachmentName}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 9, color: _blue)),
+                    style: TextStyle(fontSize: 11.5, color: _blue)),
             ],
           ),
         ),
@@ -988,10 +1021,10 @@ class _WorkflowHero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [_navy, Color(0xFF244F9C)]),
+              colors: [_navy, Color(0xFF244F9C)]))),
           borderRadius: BorderRadius.circular(23),
           boxShadow: const [
             BoxShadow(
@@ -1016,7 +1049,7 @@ class _WorkflowHero extends StatelessWidget {
                 Text(eyebrow,
                     style: const TextStyle(
                         color: Color(0xFFB8C9E6),
-                        fontSize: 8.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w900,
                         letterSpacing: .8)),
                 const SizedBox(height: 4),
@@ -1028,9 +1061,7 @@ class _WorkflowHero extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(subtitle,
                     style: const TextStyle(
-                        color: Color(0xFFD1DBEC),
-                        fontSize: 10.5,
-                        height: 1.35)),
+                        color: Color(0xFFD1DBEC), fontSize: 12, height: 1.35)),
               ],
             ),
           ),
@@ -1056,8 +1087,8 @@ class _DateSelector extends StatelessWidget {
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
             side: const BorderSide(color: Color(0xFFE1E5EC))),
-        leading: const Icon(Icons.event_rounded, color: _blue),
-        title: Text(label, style: const TextStyle(fontSize: 10, color: _muted)),
+        leading: Icon(Icons.event_rounded, color: _blue),
+        title: Text(label, style: const TextStyle(fontSize: 12, color: _muted)),
         subtitle: Text(
           endDate == null
               ? _dateFormat.format(date)
@@ -1091,7 +1122,7 @@ class _InsightMetric extends StatelessWidget {
                 style: TextStyle(
                     color: color, fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 9.5, color: _muted)),
+            Text(label, style: const TextStyle(fontSize: 11.5, color: _muted)),
           ],
         ),
       );
@@ -1110,7 +1141,7 @@ class _StatusTag extends StatelessWidget {
             borderRadius: BorderRadius.circular(20)),
         child: Text(text,
             style: TextStyle(
-                color: color, fontSize: 8.5, fontWeight: FontWeight.w900)),
+                color: color, fontSize: 11, fontWeight: FontWeight.w900)),
       );
 }
 
@@ -1144,7 +1175,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 4),
           Text(message,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 10.5, color: _muted)),
+              style: const TextStyle(fontSize: 12, color: _muted)),
         ]),
       );
 }

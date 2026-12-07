@@ -20,6 +20,14 @@ class SignInRequested extends AuthEvent {
 
 class SignedOut extends AuthEvent {}
 
+/// Re-opens a remembered session after fingerprint / Face ID unlock.
+class SessionRestored extends AuthEvent {
+  const SessionRestored(this.session);
+  final AppSession session;
+  @override
+  List<Object?> get props => [session];
+}
+
 sealed class AuthState extends Equatable {
   const AuthState();
   @override
@@ -60,6 +68,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
               'This number is not linked to an active school app account.'));
     });
     on<SignedOut>((event, emit) => emit(AuthSignedOut()));
+    on<SessionRestored>((event, emit) => emit(Authenticated(event.session)));
   }
   final OrisonRepository repository;
 }

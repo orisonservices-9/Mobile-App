@@ -1,6 +1,9 @@
 import 'dart:typed_data';
+import '../look.dart';
 
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
+import '../widgets/session_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -11,6 +14,8 @@ import '../models/leadership_models.dart';
 import '../school_brand.dart';
 import '../state/auth_bloc.dart';
 import '../state/leadership_bloc.dart';
+import 'director_control_pages.dart';
+import '../widgets/app_preferences_section.dart';
 
 const _midnight = Color(0xFF101A35);
 const _royal = Color(0xFF3157C8);
@@ -56,7 +61,7 @@ class _LeadershipHomeShellState extends State<LeadershipHomeShell> {
                     onPressed: () => context
                         .read<LeadershipBloc>()
                         .add(const LeadershipLoaded('DIR-001')),
-                    child: const Text('Try again'),
+                    child: Text(tr('Try again')),
                   ),
                 ]),
               ),
@@ -85,14 +90,14 @@ class _LeadershipHomeShellState extends State<LeadershipHomeShell> {
                           letterSpacing: 1.2)),
                   Text('Leadership workspace',
                       style: TextStyle(
-                          fontSize: 9.5,
+                          fontSize: 11.5,
                           color: _muted,
                           fontWeight: FontWeight.w600)),
                 ]),
               ]),
               actions: [
                 IconButton(
-                  tooltip: 'Priority alerts',
+                  tooltip: tr('Priority alerts'),
                   onPressed: () => _open(
                     context,
                     LeadershipAlertsPage(alerts: ready.data.alerts),
@@ -103,7 +108,7 @@ class _LeadershipHomeShellState extends State<LeadershipHomeShell> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Leadership settings',
+                  tooltip: tr('Leadership settings'),
                   onPressed: () => _open(
                     context,
                     LeadershipSettingsPage(profile: ready.data.profile),
@@ -113,27 +118,39 @@ class _LeadershipHomeShellState extends State<LeadershipHomeShell> {
                 const SizedBox(width: 4),
               ],
             ),
-            body: IndexedStack(index: index, children: pages),
+            body: RefreshIndicator(
+              onRefresh: () async {
+                final bloc = context.read<LeadershipBloc>();
+                final auth = context.read<AuthBloc>().state;
+                final userId = auth is Authenticated ? auth.session.userId : '';
+                bloc.add(LeadershipRefreshed(userId));
+                await bloc.stream
+                    .firstWhere((s) => s is LeadershipReady)
+                    .timeout(const Duration(seconds: 6),
+                        onTimeout: () => bloc.state);
+              },
+              child: IndexedStack(index: index, children: pages),
+            ),
             bottomNavigationBar: NavigationBar(
               selectedIndex: index,
               onDestinationSelected: (value) => setState(() => index = value),
-              destinations: const [
+              destinations: [
                 NavigationDestination(
                     icon: Icon(Icons.home_outlined),
                     selectedIcon: Icon(Icons.home_rounded),
-                    label: 'Home'),
+                    label: tr('Home')),
                 NavigationDestination(
                     icon: Icon(Icons.insights_outlined),
                     selectedIcon: Icon(Icons.insights_rounded),
-                    label: 'Insights'),
+                    label: tr('Insights')),
                 NavigationDestination(
                     icon: Icon(Icons.approval_outlined),
                     selectedIcon: Icon(Icons.approval_rounded),
-                    label: 'Approvals'),
+                    label: tr('Approvals')),
                 NavigationDestination(
                     icon: Icon(Icons.grid_view_outlined),
                     selectedIcon: Icon(Icons.grid_view_rounded),
-                    label: 'More'),
+                    label: tr('More')),
               ],
             ),
           );
@@ -153,11 +170,19 @@ class LeadershipDashboardPage extends StatelessWidget {
       children: [
         _LeadershipHero(data: data),
         const SizedBox(height: 14),
-        Row(children: [
+        FilledButton.icon(
+          onPressed: () => _open(context, DirectorActionCentrePage(data: data)),
+          icon: const Icon(Icons.task_alt_rounded),
+          label: const Text('Open today’s accountable action centre'),
+        ),
+        const SizedBox(height: 14),
+        IntrinsicHeight(
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: _ExecutiveMetric(
               icon: Icons.how_to_reg_rounded,
-              label: 'Students present',
+              label: tr('Students present'),
               value: '${data.studentAttendance}%',
               trend: '+1.4% vs avg',
               color: _green,
@@ -167,19 +192,21 @@ class LeadershipDashboardPage extends StatelessWidget {
           Expanded(
             child: _ExecutiveMetric(
               icon: Icons.groups_rounded,
-              label: 'Staff present',
+              label: tr('Staff present'),
               value: '${data.staffAttendance}%',
               trend: '${data.totalStaff} total staff',
               color: _royal,
             ),
           ),
-        ]),
+        ])),
         const SizedBox(height: 10),
-        Row(children: [
+        IntrinsicHeight(
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: _ExecutiveMetric(
               icon: Icons.payments_rounded,
-              label: 'Collected today',
+              label: tr('Collected today'),
               value: _compactMoney(data.collectedToday),
               trend: '₹42K above target',
               color: const Color(0xFF8B5DC7),
@@ -189,13 +216,13 @@ class LeadershipDashboardPage extends StatelessWidget {
           Expanded(
             child: _ExecutiveMetric(
               icon: Icons.person_add_alt_1_rounded,
-              label: 'Admission conversion',
+              label: 'Admissions converted',
               value: '${data.admissionConversion}%',
               trend: '+6.2% this month',
               color: const Color(0xFFE47A27),
             ),
           ),
-        ]),
+        ])),
         const SizedBox(height: 14),
         _DailyPulsePanel(data: data),
         const SizedBox(height: 24),
@@ -266,10 +293,10 @@ class _DailyPulsePanel extends StatelessWidget {
         border: Border.all(color: const Color(0xFFE0E5EE)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [
+        Row(children: [
           Icon(Icons.radar_rounded, color: _royal, size: 19),
           SizedBox(width: 8),
-          Text('Today at a glance',
+          Text(tr('Today at a glance'),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
           Spacer(),
           _Pill(text: 'LIVE', color: _green),
@@ -289,7 +316,7 @@ class _DailyPulsePanel extends StatelessWidget {
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           style: const TextStyle(
-                              fontSize: 7.5, height: 1.2, color: _muted)),
+                              fontSize: 11, height: 1.2, color: _muted)),
                     ]),
                   ))
               .toList(),
@@ -333,7 +360,7 @@ class _BranchSnapshot extends StatelessWidget {
                         style: TextStyle(
                             fontSize: 14, fontWeight: FontWeight.w900)),
                     Text('Compare health, attendance and collections',
-                        style: TextStyle(fontSize: 9.5, color: _muted)),
+                        style: TextStyle(fontSize: 11.5, color: _muted)),
                   ]),
             ),
             Icon(Icons.chevron_right_rounded, color: _muted),
@@ -371,11 +398,11 @@ class _LeadershipHero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [_midnight, Color(0xFF253C73), Color(0xFF744049)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(27),
           boxShadow: const [
             BoxShadow(
@@ -390,10 +417,10 @@ class _LeadershipHero extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('GOOD MORNING',
+                  Text(greetingText().toUpperCase(),
                       style: TextStyle(
                           color: Color(0xFFBFCBE2),
-                          fontSize: 9.5,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 1.2)),
                   const SizedBox(height: 5),
@@ -405,32 +432,44 @@ class _LeadershipHero extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text('${data.profile.designation} · ${data.profile.campus}',
                       style: const TextStyle(
-                          color: Color(0xFFD8E0EF), fontSize: 10.5)),
+                          color: Color(0xFFD8E0EF), fontSize: 12)),
                 ],
               ),
             ),
             SizedBox(
-              width: 75,
-              height: 75,
+              width: 84,
+              height: 84,
               child: Stack(alignment: Alignment.center, children: [
-                CircularProgressIndicator(
-                  value: data.schoolHealth / 100,
-                  strokeWidth: 7,
-                  backgroundColor: Colors.white12,
-                  color: const Color(0xFFFFD36B),
+                // The ring fills the whole 84-point box so the score fits inside it
+                Positioned.fill(
+                  child: CircularProgressIndicator(
+                    value: data.schoolHealth / 100,
+                    strokeWidth: 6,
+                    backgroundColor: Colors.white12,
+                    color: const Color(0xFFFFD36B),
+                  ),
                 ),
-                Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('${data.schoolHealth}',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w900)),
-                  const Text('HEALTH',
-                      style: TextStyle(
-                          color: Color(0xFFCCD6E8),
-                          fontSize: 7,
-                          fontWeight: FontWeight.w800)),
-                ]),
+                SizedBox(
+                  width: 48,
+                  height: 46,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('${data.schoolHealth}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              height: 1,
+                              fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 1),
+                      Text(tr('Health'),
+                          style: const TextStyle(
+                              color: Color(0xFFCCD6E8),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                ),
               ]),
             ),
           ]),
@@ -451,7 +490,7 @@ class _LeadershipHero extends StatelessWidget {
                   '${data.totalStudents} students · ${data.totalStaff} staff · ${data.pendingApprovals} approvals waiting',
                   style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700),
                 ),
               ),
@@ -505,11 +544,11 @@ class _ExecutiveMetric extends StatelessWidget {
           const SizedBox(height: 2),
           Text(label,
               style: const TextStyle(
-                  fontSize: 10.5, color: _muted, fontWeight: FontWeight.w700)),
+                  fontSize: 12, color: _muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 5),
           Text(trend,
               style: TextStyle(
-                  color: color, fontSize: 8.5, fontWeight: FontWeight.w800)),
+                  color: color, fontSize: 11, fontWeight: FontWeight.w800)),
         ]),
       );
 }
@@ -535,8 +574,7 @@ class _SectionHeading extends StatelessWidget {
                 style:
                     const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
             const SizedBox(height: 2),
-            Text(subtitle,
-                style: const TextStyle(fontSize: 10.5, color: _muted)),
+            Text(subtitle, style: const TextStyle(fontSize: 12, color: _muted)),
           ]),
         ),
         if (action != null) TextButton(onPressed: onTap, child: Text(action!)),
@@ -577,18 +615,18 @@ class _AlertCard extends StatelessWidget {
               Expanded(
                 child: Text(alert.title,
                     style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w900)),
+                        fontSize: 13.5, fontWeight: FontWeight.w900)),
               ),
               _Pill(text: alert.severity, color: color),
             ]),
             const SizedBox(height: 5),
             Text(alert.detail,
-                style: const TextStyle(
-                    fontSize: 10.5, height: 1.35, color: _muted)),
+                style:
+                    const TextStyle(fontSize: 12, height: 1.35, color: _muted)),
             const SizedBox(height: 7),
             Text(alert.actionLabel,
                 style: TextStyle(
-                    color: color, fontSize: 9.5, fontWeight: FontWeight.w900)),
+                    color: color, fontSize: 11.5, fontWeight: FontWeight.w900)),
           ]),
         ),
       ]),
@@ -620,18 +658,18 @@ class _ApprovalPreview extends StatelessWidget {
                   color: Color(0xFFFFD36B), size: 20),
             ),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Approvals waiting',
+                  Text(tr('Approvals waiting'),
                       style: TextStyle(
                           color: Colors.white,
                           fontSize: 15,
                           fontWeight: FontWeight.w900)),
                   Text('Review requests without leaving the app',
                       style:
-                          TextStyle(color: Color(0xFFBFC9DC), fontSize: 9.5)),
+                          TextStyle(color: Color(0xFFBFC9DC), fontSize: 11.5)),
                 ],
               ),
             ),
@@ -651,12 +689,12 @@ class _ApprovalPreview extends StatelessWidget {
                     child: Text(item.title,
                         style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 10.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600)),
                   ),
                   Text(item.timeLabel,
                       style: const TextStyle(
-                          color: Color(0xFFBFC9DC), fontSize: 8.5)),
+                          color: Color(0xFFBFC9DC), fontSize: 11)),
                 ]),
               )),
         ]),
@@ -688,7 +726,7 @@ class _CalendarCard extends StatelessWidget {
             child: Text(event.time.replaceAll(' ', '\n'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    color: _royal, fontSize: 8.5, fontWeight: FontWeight.w900)),
+                    color: _royal, fontSize: 11, fontWeight: FontWeight.w900)),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -696,10 +734,29 @@ class _CalendarCard extends StatelessWidget {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(event.title,
                   style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w900)),
+                      fontSize: 13, fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
               Text('${event.location} · ${event.category}',
-                  style: const TextStyle(fontSize: 9.5, color: _muted)),
+                  style: const TextStyle(fontSize: 11.5, color: _muted)),
+              const SizedBox(height: 4),
+              Row(children: [
+                const Icon(Icons.verified_user_outlined,
+                    size: 12, color: _green),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    'Updated by ${event.updatedByName} · ${event.updatedByRole}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        color: _green,
+                        fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ]),
+              Text(event.updatedAt,
+                  style: const TextStyle(fontSize: 11, color: _muted)),
             ]),
           ),
           const Icon(Icons.chevron_right_rounded, color: _muted),
@@ -715,8 +772,8 @@ class _ExecutiveInsight extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-              colors: [Color(0xFFFFF8E8), Color(0xFFFFF1D1)]),
+          gradient: AppLook.gradient(AppLook.gradient(
+              LinearGradient(colors: [Color(0xFFFFF8E8), Color(0xFFFFF1D1)]))),
           borderRadius: BorderRadius.circular(21),
           border: Border.all(color: const Color(0xFFF5DBA0)),
         ),
@@ -731,8 +788,8 @@ class _ExecutiveInsight extends StatelessWidget {
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
               SizedBox(height: 4),
               Text(
-                'Attendance and admissions are trending upward. Academic intervention in Grade 10-C and fee follow-up should remain this week’s priorities.',
-                style: TextStyle(fontSize: 10.5, height: 1.45, color: _muted),
+                'Attendance and admissions are trending upward. Academic intervention in Class 10-C and fee follow-up should remain this week’s priorities.',
+                style: TextStyle(fontSize: 12, height: 1.45, color: _muted),
               ),
             ]),
           ),
@@ -782,7 +839,7 @@ class LeadershipInsightsPage extends StatelessWidget {
           _InsightDomainCard(
             icon: Icons.person_add_alt_1_rounded,
             title: 'Admissions health',
-            value: '${data.admissionConversion}% conversion',
+            value: '${data.admissionConversion}% assessment to admission',
             detail:
                 '${data.staleAdmissionLeads} leads without follow-up for 48+ hours',
             color: const Color(0xFFE47A27),
@@ -814,13 +871,7 @@ class LeadershipInsightsPage extends StatelessWidget {
             color: const Color(0xFF087E8B),
             onTap: () => _open(
               context,
-              const LeadershipGenericPage(
-                title: 'Service escalations',
-                icon: Icons.support_agent_rounded,
-                headline: 'Parent service command',
-                detail:
-                    'Prioritised complaints, callback requests, ownership, response SLA and closure quality.',
-              ),
+              const LeadershipServiceEscalationsPage(),
             ),
           ),
           const SizedBox(height: 12),
@@ -874,7 +925,7 @@ class _InsightDomainCard extends StatelessWidget {
                   children: [
                     Text(title,
                         style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 12.5,
                             color: _muted,
                             fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
@@ -884,7 +935,7 @@ class _InsightDomainCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(detail,
                         style: const TextStyle(
-                            fontSize: 9, height: 1.3, color: _muted)),
+                            fontSize: 11.5, height: 1.3, color: _muted)),
                   ]),
             ),
             const Icon(Icons.chevron_right_rounded, color: _muted),
@@ -959,7 +1010,7 @@ class LeadershipAcademicsPage extends StatelessWidget {
                   labelColor: _midnight,
                   unselectedLabelColor: _muted,
                   labelStyle: const TextStyle(
-                      fontSize: 10.5, fontWeight: FontWeight.w900),
+                      fontSize: 12, fontWeight: FontWeight.w900),
                   tabs: const [
                     Tab(text: 'Overview'),
                     Tab(text: 'Teachers'),
@@ -989,11 +1040,11 @@ class _AcademicCommandHero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [Color(0xFF111C38), Color(0xFF274B8B)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(24),
           boxShadow: const [
             BoxShadow(
@@ -1021,7 +1072,7 @@ class _AcademicCommandHero extends StatelessWidget {
                     Text('ACADEMIC COMMAND CENTRE',
                         style: TextStyle(
                             color: Color(0xFFAEC0E0),
-                            fontSize: 8,
+                            fontSize: 11,
                             letterSpacing: .9,
                             fontWeight: FontWeight.w900)),
                     SizedBox(height: 3),
@@ -1048,7 +1099,7 @@ class _AcademicCommandHero extends StatelessWidget {
             Expanded(
                 child: _HeroAcademicMetric(
                     value: '${data.openInterventions}',
-                    label: 'Interventions')),
+                    label: tr('Interventions'))),
           ]),
         ]),
       );
@@ -1068,7 +1119,7 @@ class _HeroAcademicMetric extends StatelessWidget {
         const SizedBox(height: 2),
         Text(label,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFFBFCBE0), fontSize: 8.5)),
+            style: const TextStyle(color: Color(0xFFBFCBE0), fontSize: 11)),
       ]);
 }
 
@@ -1091,7 +1142,7 @@ class _AcademicFilter extends StatelessWidget {
               child: Text(label,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 8.5, fontWeight: FontWeight.w800)),
+                      fontSize: 11, fontWeight: FontWeight.w800)),
             ),
           ]),
         ),
@@ -1124,8 +1175,8 @@ class _AcademicInsightBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-              colors: [Color(0xFFFFF7E5), Color(0xFFFFFDF7)]),
+          gradient: AppLook.gradient(AppLook.gradient(
+              LinearGradient(colors: [Color(0xFFFFF7E5), Color(0xFFFFFDF7)]))),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: const Color(0xFFF0D59A)),
         ),
@@ -1138,11 +1189,11 @@ class _AcademicInsightBanner extends StatelessWidget {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Director insight',
                   style:
-                      TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
               SizedBox(height: 3),
               Text(
-                'Physics and Mathematics improved strongly. Grade 10-C Science and senior Chemistry require a joint teacher-coaching and student-support plan.',
-                style: TextStyle(fontSize: 9.5, height: 1.4, color: _muted),
+                'Physics and Mathematics improved strongly. Class 10-C Science and senior Chemistry require a joint teacher-coaching and student-support plan.',
+                style: TextStyle(fontSize: 11.5, height: 1.4, color: _muted),
               ),
             ]),
           ),
@@ -1265,7 +1316,7 @@ class _StudentPerformanceTabState extends State<_StudentPerformanceTab> {
                           selectedColor: _midnight,
                           labelStyle: TextStyle(
                               color: filter == label ? Colors.white : _muted,
-                              fontSize: 9.5,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w800),
                         ),
                       ))
@@ -1419,7 +1470,7 @@ class _AcademicSummaryCard extends StatelessWidget {
               style:
                   const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 8.5, color: _muted)),
+          Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
         ]),
       );
 }
@@ -1455,8 +1506,8 @@ class _TeacherPerformanceCard extends StatelessWidget {
             height: 45,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    colors: [signalColor.withValues(alpha: .9), signalColor]),
+                gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
+                    colors: [signalColor.withValues(alpha: .9), signalColor]))),
                 borderRadius: BorderRadius.circular(14)),
             child: Text(
               item.name
@@ -1480,7 +1531,7 @@ class _TeacherPerformanceCard extends StatelessWidget {
                       fontSize: 13.5, fontWeight: FontWeight.w900)),
               const SizedBox(height: 2),
               Text('${item.subject} · ${item.classes}',
-                  style: const TextStyle(fontSize: 9.5, color: _muted)),
+                  style: const TextStyle(fontSize: 11.5, color: _muted)),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1490,7 +1541,7 @@ class _TeacherPerformanceCard extends StatelessWidget {
               const SizedBox(width: 2),
               Text('${item.rating}',
                   style: const TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w900)),
+                      fontSize: 12.5, fontWeight: FontWeight.w900)),
             ]),
             const SizedBox(height: 3),
             _Pill(text: item.signal, color: signalColor),
@@ -1546,11 +1597,11 @@ class _StudentDistributionPanel extends StatelessWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
           const SizedBox(height: 3),
           const Text('1,284 students · Term 1 latest assessment',
-              style: TextStyle(fontSize: 9, color: _muted)),
+              style: TextStyle(fontSize: 11.5, color: _muted)),
           const SizedBox(height: 14),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: const Row(children: [
+            child: Row(children: [
               Expanded(
                   flex: 28,
                   child:
@@ -1570,7 +1621,7 @@ class _StudentDistributionPanel extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 13),
-          const Row(children: [
+          Row(children: [
             Expanded(
                 child: _DistributionKey(
                     label: 'Excellent', value: '28%', color: _green)),
@@ -1600,9 +1651,9 @@ class _DistributionKey extends StatelessWidget {
   Widget build(BuildContext context) => Column(children: [
         Text(value,
             style: TextStyle(
-                color: color, fontSize: 12, fontWeight: FontWeight.w900)),
+                color: color, fontSize: 13, fontWeight: FontWeight.w900)),
         const SizedBox(height: 2),
-        Text(label, style: const TextStyle(fontSize: 7.5, color: _muted)),
+        Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
       ]);
 }
 
@@ -1644,7 +1695,7 @@ class _StudentPerformanceCard extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w900)),
               Text(item.className,
-                  style: const TextStyle(fontSize: 9, color: _muted)),
+                  style: const TextStyle(fontSize: 11.5, color: _muted)),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1654,7 +1705,7 @@ class _StudentPerformanceCard extends StatelessWidget {
             Text('${positive ? '+' : ''}${item.change.toStringAsFixed(1)}%',
                 style: TextStyle(
                     color: positive ? _green : SchoolBrand.primary,
-                    fontSize: 9,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w900)),
           ]),
         ]),
@@ -1679,7 +1730,7 @@ class _StudentPerformanceCard extends StatelessWidget {
           Icon(Icons.how_to_reg_rounded, color: signalColor, size: 16),
           const SizedBox(width: 5),
           Text('${item.attendance}% attendance',
-              style: const TextStyle(fontSize: 9, color: _muted)),
+              style: const TextStyle(fontSize: 11.5, color: _muted)),
           const Spacer(),
           _Pill(text: item.signal, color: signalColor),
         ]),
@@ -1730,12 +1781,13 @@ Future<Uint8List> _buildStudentPerformancePdf(
                 pw.SizedBox(height: 3),
                 pw.Text('Academic Intelligence - Director Report',
                     style: const pw.TextStyle(
-                        color: PdfColors.grey300, fontSize: 9)),
+                        color: PdfColors.grey300, fontSize: 11.5)),
               ],
             ),
           ),
           pw.Text(generated,
-              style: const pw.TextStyle(color: PdfColors.grey300, fontSize: 8)),
+              style:
+                  const pw.TextStyle(color: PdfColors.grey300, fontSize: 11)),
         ]),
       ),
       build: (_) => [
@@ -1743,7 +1795,7 @@ Future<Uint8List> _buildStudentPerformancePdf(
         pw.Text(category.toUpperCase(),
             style: pw.TextStyle(
                 color: PdfColor.fromHex('#3157C8'),
-                fontSize: 11,
+                fontSize: 12.5,
                 fontWeight: pw.FontWeight.bold,
                 letterSpacing: 1)),
         pw.SizedBox(height: 5),
@@ -1752,7 +1804,7 @@ Future<Uint8List> _buildStudentPerformancePdf(
         pw.SizedBox(height: 6),
         pw.Text(
           'Term 1 | All grades | ${data.profile.campus} | ${students.length} detailed priority records included',
-          style: const pw.TextStyle(color: PdfColors.grey700, fontSize: 9),
+          style: const pw.TextStyle(color: PdfColors.grey700, fontSize: 11.5),
         ),
         pw.SizedBox(height: 20),
         pw.Table(
@@ -1806,7 +1858,7 @@ Future<Uint8List> _buildStudentPerformancePdf(
           child: pw.Text(
             'Confidential leadership report. Use this information for academic intervention, teacher support and authorised school planning only.',
             textAlign: pw.TextAlign.center,
-            style: const pw.TextStyle(color: PdfColors.grey700, fontSize: 8),
+            style: const pw.TextStyle(color: PdfColors.grey700, fontSize: 11),
           ),
         ),
       ],
@@ -1819,7 +1871,7 @@ pw.Widget _academicPdfCell(String value, {bool header = false}) => pw.Padding(
       padding: const pw.EdgeInsets.all(7),
       child: pw.Text(value,
           style: pw.TextStyle(
-              fontSize: 8,
+              fontSize: 11,
               fontWeight: header ? pw.FontWeight.bold : pw.FontWeight.normal)),
     );
 
@@ -1857,7 +1909,7 @@ class _MiniValue extends StatelessWidget {
             style: TextStyle(
                 color: color, fontSize: 15, fontWeight: FontWeight.w900)),
         const SizedBox(height: 2),
-        Text(label, style: const TextStyle(fontSize: 9, color: _muted)),
+        Text(label, style: const TextStyle(fontSize: 11.5, color: _muted)),
       ]);
 }
 
@@ -1885,12 +1937,12 @@ class _SubjectSignal extends StatelessWidget {
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(fontSize: 8.5, color: _muted)),
+              Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
               Text(subject,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 10, fontWeight: FontWeight.w800)),
+                      fontSize: 12, fontWeight: FontWeight.w800)),
             ]),
           ),
         ]),
@@ -1915,14 +1967,14 @@ class _DivisionAttendanceCard extends StatelessWidget {
             Expanded(
               child: Text(item.label,
                   style: const TextStyle(
-                      fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      fontSize: 13.5, fontWeight: FontWeight.w900)),
             ),
             Text('${item.studentsPresent}/${item.totalStudents} students',
-                style: const TextStyle(fontSize: 9.5, color: _muted)),
+                style: const TextStyle(fontSize: 11.5, color: _muted)),
           ]),
           const SizedBox(height: 10),
           _ProgressLine(
-              label: 'Students', value: item.studentRate, color: _royal),
+              label: tr('Students'), value: item.studentRate, color: _royal),
           const SizedBox(height: 8),
           _ProgressLine(label: 'Staff', value: item.staffRate, color: _green),
         ]),
@@ -1941,7 +1993,7 @@ class _ProgressLine extends StatelessWidget {
         SizedBox(
             width: 55,
             child: Text(label,
-                style: const TextStyle(fontSize: 9.5, color: _muted))),
+                style: const TextStyle(fontSize: 11.5, color: _muted))),
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -1959,7 +2011,7 @@ class _ProgressLine extends StatelessWidget {
           child: Text('${value.toStringAsFixed(1)}%',
               textAlign: TextAlign.right,
               style: TextStyle(
-                  color: color, fontSize: 9.5, fontWeight: FontWeight.w900)),
+                  color: color, fontSize: 11.5, fontWeight: FontWeight.w900)),
         ),
       ]);
 }
@@ -1976,7 +2028,7 @@ class _InterventionPanel extends StatelessWidget {
           border: Border.all(color: const Color(0xFFFFD3D3)),
         ),
         child: Row(children: [
-          const CircleAvatar(
+          CircleAvatar(
               backgroundColor: Color(0xFFFFDCDC),
               child: Icon(Icons.support_rounded, color: SchoolBrand.primary)),
           const SizedBox(width: 11),
@@ -1989,11 +2041,11 @@ class _InterventionPanel extends StatelessWidget {
               const SizedBox(height: 3),
               const Text(
                 '7 have no parent meeting scheduled. Assign the academic coordinator today.',
-                style: TextStyle(fontSize: 10, height: 1.35, color: _muted),
+                style: TextStyle(fontSize: 12, height: 1.35, color: _muted),
               ),
             ]),
           ),
-          const Icon(Icons.chevron_right_rounded, color: SchoolBrand.primary),
+          Icon(Icons.chevron_right_rounded, color: SchoolBrand.primary),
         ]),
       );
 }
@@ -2022,7 +2074,7 @@ class LeadershipOperationsPage extends StatelessWidget {
             Expanded(
               child: _OperationStatusCard(
                 icon: Icons.directions_bus_rounded,
-                title: 'Transport',
+                title: tr('Transport'),
                 value: '${data.transportOnTime}%',
                 subtitle: '11 of 12 routes on time',
                 color: const Color(0xFFE89718),
@@ -2034,7 +2086,7 @@ class LeadershipOperationsPage extends StatelessWidget {
             Expanded(
               child: _OperationStatusCard(
                 icon: Icons.badge_rounded,
-                title: 'Staff & HR',
+                title: tr('Staff & HR'),
                 value: '${data.staffAttendance}%',
                 subtitle: '5 requests pending',
                 color: _royal,
@@ -2059,8 +2111,8 @@ class _OperationFinance extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(17),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-                colors: [Color(0xFF17453A), Color(0xFF08775F)]),
+            gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
+                colors: [Color(0xFF17453A), Color(0xFF08775F)]))),
             borderRadius: BorderRadius.circular(22),
           ),
           child:
@@ -2107,7 +2159,7 @@ class _DarkMetric extends StatelessWidget {
           Text(label,
               style: const TextStyle(
                   color: Color(0xFFBAD7CF),
-                  fontSize: 8,
+                  fontSize: 11,
                   fontWeight: FontWeight.w800)),
           const SizedBox(height: 5),
           Text(value,
@@ -2143,7 +2195,8 @@ class _AdmissionFunnel extends StatelessWidget {
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
             ),
             _Pill(
-                text: '${data.admissionConversion}% conversion', color: _royal),
+                text: '${data.admissionConversion}% assessments admitted',
+                color: _royal),
           ]),
           const SizedBox(height: 13),
           ...data.admissionFunnel.entries.map((entry) => Padding(
@@ -2153,7 +2206,7 @@ class _AdmissionFunnel extends StatelessWidget {
                       width: 78,
                       child: Text(entry.key,
                           style:
-                              const TextStyle(fontSize: 9.5, color: _muted))),
+                              const TextStyle(fontSize: 11.5, color: _muted))),
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(7),
@@ -2171,7 +2224,7 @@ class _AdmissionFunnel extends StatelessWidget {
                     child: Text('${entry.value}',
                         textAlign: TextAlign.right,
                         style: const TextStyle(
-                            fontSize: 10, fontWeight: FontWeight.w900)),
+                            fontSize: 12, fontWeight: FontWeight.w900)),
                   ),
                 ]),
               )),
@@ -2214,14 +2267,15 @@ class _OperationStatusCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(title,
                 style: const TextStyle(
-                    fontSize: 11, color: _muted, fontWeight: FontWeight.w700)),
+                    fontSize: 12.5,
+                    color: _muted,
+                    fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text(value,
                 style:
                     const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
             const SizedBox(height: 3),
-            Text(subtitle,
-                style: const TextStyle(fontSize: 8.5, color: _muted)),
+            Text(subtitle, style: const TextStyle(fontSize: 11, color: _muted)),
           ]),
         ),
       );
@@ -2249,10 +2303,10 @@ class _ServiceQualityPanel extends StatelessWidget {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Parent service quality · 4.6/5',
                   style:
-                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
               SizedBox(height: 3),
               Text('8 open requests · 2 escalated · median response 3h 18m',
-                  style: TextStyle(fontSize: 9.5, color: _muted)),
+                  style: TextStyle(fontSize: 11.5, color: _muted)),
             ]),
           ),
           Icon(Icons.chevron_right_rounded, color: Color(0xFF7353C7)),
@@ -2306,59 +2360,45 @@ class LeadershipMorePage extends StatelessWidget {
       _LeadershipService(
           Icons.calendar_month_rounded,
           'Calendar',
-          'Meetings & events',
+          'Day, week & month',
           const Color(0xFFDA4B82),
-          LeadershipCalendarPage(events: data.events)),
+          DirectorCalendarWorkspacePage(events: data.events)),
+      _LeadershipService(
+          Icons.task_alt_rounded,
+          'Action centre',
+          'Owners & deadlines',
+          SchoolBrand.primary,
+          DirectorActionCentrePage(data: data)),
+      const _LeadershipService(Icons.person_search_rounded, 'Admission CRM',
+          'Leads & ownership', Color(0xFFE47A27), DirectorAdmissionsCrmPage()),
+      const _LeadershipService(Icons.fact_check_rounded, 'Attendance control',
+          'Registers & audit', _royal, DirectorAttendanceCompliancePage()),
       _LeadershipService(
           Icons.analytics_rounded,
           'Executive reports',
-          'Board-ready reports',
+          'Exports & schedules',
           const Color(0xFF087E8B),
-          LeadershipReportsPage(data: data)),
-      const _LeadershipService(
-          Icons.payments_rounded,
-          'Payroll oversight',
-          'Variance & exceptions',
-          Color(0xFF7B5BC7),
-          LeadershipGenericPage(
-              title: 'Payroll oversight',
-              icon: Icons.payments_rounded,
-              headline: 'Payroll controls',
-              detail:
-                  'Review payroll totals, unusual variances, off-cycle payments and exceptions requiring leadership authority.')),
+          const DirectorReportsGovernancePage()),
+      const _LeadershipService(Icons.payments_rounded, 'Payroll oversight',
+          'Variance & exceptions', Color(0xFF7B5BC7), LeadershipPayrollPage()),
       const _LeadershipService(
           Icons.inventory_2_rounded,
           'Stock & purchase',
           'Risk and exceptions',
           Color(0xFFE47A27),
-          LeadershipGenericPage(
-              title: 'Stock & purchase',
-              icon: Icons.inventory_2_rounded,
-              headline: 'Procurement intelligence',
-              detail:
-                  'Monitor low stock, stock variance, high-value purchase requests and department budget impact.')),
+          LeadershipStockPurchasePage()),
       const _LeadershipService(
           Icons.security_rounded,
           'Safety & visitors',
           'Campus incidents',
           Color(0xFF087E8B),
-          LeadershipGenericPage(
-              title: 'Safety & visitors',
-              icon: Icons.security_rounded,
-              headline: 'No critical incidents',
-              detail:
-                  'Monitor visitor exceptions, emergency incidents, access irregularities and required closures.')),
+          LeadershipSafetyVisitorsPage()),
       _LeadershipService(
           Icons.support_agent_rounded,
           'Escalations',
           'Parent service issues',
           const Color(0xFF526177),
-          const LeadershipGenericPage(
-              title: 'Service escalations',
-              icon: Icons.support_agent_rounded,
-              headline: '2 escalations need review',
-              detail:
-                  'Track parent complaints, ownership, response SLA and final resolution.')),
+          const LeadershipServiceEscalationsPage()),
     ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
@@ -2391,11 +2431,11 @@ class LeadershipMorePage extends StatelessWidget {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           leading: const Icon(Icons.settings_rounded),
-          title: const Text('Leadership settings',
+          title: Text(tr('Leadership settings'),
               style: TextStyle(fontWeight: FontWeight.w800)),
           subtitle: const Text(
               'Profile, security, delegation and notifications',
-              style: TextStyle(color: Color(0xFFBCC8DE), fontSize: 10.5)),
+              style: TextStyle(color: Color(0xFFBCC8DE), fontSize: 12)),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () =>
               _open(context, LeadershipSettingsPage(profile: data.profile)),
@@ -2444,10 +2484,10 @@ class _LeadershipServiceTile extends StatelessWidget {
             const Spacer(),
             Text(item.title,
                 style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w900)),
+                    fontSize: 13.5, fontWeight: FontWeight.w900)),
             const SizedBox(height: 3),
             Text(item.subtitle,
-                style: const TextStyle(fontSize: 9.5, color: _muted)),
+                style: const TextStyle(fontSize: 11.5, color: _muted)),
           ]),
         ),
       );
@@ -2481,9 +2521,9 @@ class LeadershipApprovalsPage extends StatelessWidget {
             const _ApprovalGovernanceNotice(),
             const SizedBox(height: 18),
             if (pending.isEmpty)
-              const _EmptyPanel(
+              _EmptyPanel(
                 icon: Icons.task_alt_rounded,
-                title: 'All caught up',
+                title: tr('All caught up'),
                 message: 'There are no pending leadership approvals.',
               )
             else
@@ -2504,7 +2544,7 @@ class LeadershipApprovalsPage extends StatelessWidget {
     );
     if (embedded) return content;
     return Scaffold(
-      appBar: AppBar(title: const Text('Approvals')),
+      appBar: AppBar(title: Text(tr('Approvals'))),
       body: content,
     );
   }
@@ -2526,7 +2566,7 @@ class _ApprovalGovernanceNotice extends StatelessWidget {
           Expanded(
             child: Text(
               'Routine attendance, marks, payment proofs and normal leave stay with their responsible teams.',
-              style: TextStyle(fontSize: 9.5, height: 1.35, color: _muted),
+              style: TextStyle(fontSize: 11.5, height: 1.35, color: _muted),
             ),
           ),
         ]),
@@ -2559,21 +2599,21 @@ class _ApprovalCard extends StatelessWidget {
                   : const Color(0xFFE89718)),
           const Spacer(),
           Text(item.timeLabel,
-              style: const TextStyle(fontSize: 9, color: _muted)),
+              style: const TextStyle(fontSize: 11.5, color: _muted)),
         ]),
         const SizedBox(height: 11),
         Text(item.title,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
         const SizedBox(height: 4),
         Text(item.subtitle,
-            style: const TextStyle(fontSize: 10.5, color: _muted)),
+            style: const TextStyle(fontSize: 12, color: _muted)),
         const SizedBox(height: 8),
         Row(children: [
           const Icon(Icons.person_outline_rounded, size: 16, color: _muted),
           const SizedBox(width: 5),
           Expanded(
             child: Text(item.submittedBy,
-                style: const TextStyle(fontSize: 9.5, color: _muted)),
+                style: const TextStyle(fontSize: 11.5, color: _muted)),
           ),
           if (item.amount != null)
             Text(_money.format(item.amount),
@@ -2596,7 +2636,7 @@ class _ApprovalCard extends StatelessWidget {
               const Expanded(
                 child: Text('Review context, impact and evidence',
                     style:
-                        TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800)),
+                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
               ),
               const Icon(Icons.chevron_right_rounded, size: 18, color: _muted),
             ]),
@@ -2621,7 +2661,7 @@ class _ApprovalCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                     foregroundColor: SchoolBrand.primary),
                 icon: const Icon(Icons.close_rounded, size: 18),
-                label: const Text('Reject'),
+                label: Text(tr('Reject')),
               ),
             ),
             const SizedBox(width: 9),
@@ -2631,7 +2671,7 @@ class _ApprovalCard extends StatelessWidget {
                     _confirmApprovalDecision(context, item, 'Approved'),
                 style: FilledButton.styleFrom(backgroundColor: _green),
                 icon: const Icon(Icons.done_rounded, size: 18),
-                label: const Text('Approve'),
+                label: Text(tr('Approve')),
               ),
             ),
           ]),
@@ -2687,7 +2727,7 @@ void _showApprovalDetails(BuildContext context, LeadershipApproval item) {
                   const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
           Text(item.subtitle,
-              style: const TextStyle(fontSize: 11, color: _muted)),
+              style: const TextStyle(fontSize: 12.5, color: _muted)),
           const SizedBox(height: 18),
           if (item.currentValue != null || item.proposedValue != null)
             Row(children: [
@@ -2725,11 +2765,11 @@ void _showApprovalDetails(BuildContext context, LeadershipApproval item) {
               icon: Icons.person_outline_rounded,
               label: 'Requested by',
               value: '${item.submittedBy} · ${item.timeLabel}'),
-          _ApprovalDetailRow(
-              icon: Icons.attach_file_rounded,
-              label: 'Evidence',
-              value:
-                  '${item.attachmentCount} supporting attachment${item.attachmentCount == 1 ? '' : 's'}'),
+          if (item.attachmentCount > 0)
+            _ApprovalAttachments(
+              approval: item,
+              attachments: _attachmentsFor(item),
+            ),
           _ApprovalDetailRow(
               icon: Icons.schedule_rounded,
               label: 'Decision timeline',
@@ -2757,6 +2797,263 @@ void _showApprovalDetails(BuildContext context, LeadershipApproval item) {
   );
 }
 
+class _ApprovalAttachment {
+  const _ApprovalAttachment({
+    required this.name,
+    required this.type,
+    required this.size,
+    required this.uploadedBy,
+    required this.summary,
+  });
+  final String name;
+  final String type;
+  final String size;
+  final String uploadedBy;
+  final String summary;
+}
+
+List<_ApprovalAttachment> _attachmentsFor(LeadershipApproval item) {
+  if (item.id == 'APR-001') {
+    return const [
+      _ApprovalAttachment(
+        name: 'Class 11 fee cost justification.pdf',
+        type: 'PDF',
+        size: '1.8 MB',
+        uploadedBy: 'Meera Shah · 42 min ago',
+        summary:
+            'Laboratory equipment, digital-learning licences and operating-cost comparison supporting the proposed ₹3,000 revision.',
+      ),
+      _ApprovalAttachment(
+        name: 'Annual budget approval extract.pdf',
+        type: 'PDF',
+        size: '640 KB',
+        uploadedBy: 'Accounts Office · 42 min ago',
+        summary:
+            'Approved 2026–27 budget section covering Class 11 laboratory and digital-learning expenditure.',
+      ),
+    ];
+  }
+  if (item.id == 'APR-002') {
+    return const [
+      _ApprovalAttachment(
+        name: 'Academic calendar 2027-28.pdf',
+        type: 'PDF',
+        size: '920 KB',
+        uploadedBy: 'Arun Kumar · 1 hour ago',
+        summary:
+            'Proposed term dates, examinations, holidays and academic-year activation milestones.',
+      ),
+    ];
+  }
+  if (item.id == 'APR-003') {
+    return const [
+      _ApprovalAttachment(
+          name: 'Sibling verification.pdf',
+          type: 'PDF',
+          size: '410 KB',
+          uploadedBy: 'Accounts Office · 2 hours ago',
+          summary:
+              'Verified sibling relationship and active enrolment records.'),
+      _ApprovalAttachment(
+          name: 'Concession policy.pdf',
+          type: 'PDF',
+          size: '275 KB',
+          uploadedBy: 'Accounts Office · 2 hours ago',
+          summary:
+              'Applicable sibling-concession policy and approval threshold.'),
+      _ApprovalAttachment(
+          name: 'Fee calculation.pdf',
+          type: 'PDF',
+          size: '190 KB',
+          uploadedBy: 'Accounts Office · 2 hours ago',
+          summary:
+              'Current fee ledger and proposed 10% concession calculation.'),
+    ];
+  }
+  return List.generate(
+    item.attachmentCount,
+    (index) => _ApprovalAttachment(
+      name: 'Supporting document ${index + 1}.pdf',
+      type: 'PDF',
+      size: '${420 + index * 135} KB',
+      uploadedBy: item.submittedBy,
+      summary: 'Supporting evidence submitted for ${item.title}.',
+    ),
+  );
+}
+
+class _ApprovalAttachments extends StatelessWidget {
+  const _ApprovalAttachments(
+      {required this.approval, required this.attachments});
+  final LeadershipApproval approval;
+  final List<_ApprovalAttachment> attachments;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const CircleAvatar(
+                radius: 17,
+                backgroundColor: Color(0xFFEEF3FF),
+                child:
+                    Icon(Icons.attach_file_rounded, size: 18, color: _royal)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Supporting documents',
+                        style: TextStyle(fontSize: 11.5, color: _muted)),
+                    Text(
+                        '${attachments.length} files attached · Tap to preview',
+                        style: const TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  ]),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          ...attachments.map((attachment) => InkWell(
+                onTap: () =>
+                    _showAttachmentPreview(context, approval, attachment),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 7, left: 44),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5F7FB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE5E9F0)),
+                  ),
+                  child: Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFFFE9E9),
+                          borderRadius: BorderRadius.circular(8)),
+                      child: Icon(Icons.picture_as_pdf_rounded,
+                          size: 18, color: SchoolBrand.primary),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(attachment.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800)),
+                            Text('${attachment.type} · ${attachment.size}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: _muted)),
+                          ]),
+                    ),
+                    const Icon(Icons.visibility_outlined,
+                        size: 18, color: _royal),
+                  ]),
+                ),
+              )),
+        ]),
+      );
+}
+
+void _showAttachmentPreview(BuildContext context, LeadershipApproval approval,
+        _ApprovalAttachment attachment) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                  color: const Color(0xFFD8DCE4),
+                  borderRadius: BorderRadius.circular(6))),
+          const SizedBox(height: 17),
+          Icon(Icons.picture_as_pdf_rounded,
+              size: 48, color: SchoolBrand.primary),
+          const SizedBox(height: 10),
+          Text(attachment.name,
+              textAlign: TextAlign.center,
+              style:
+                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(
+              '${attachment.type} · ${attachment.size}\nUploaded by ${attachment.uploadedBy}',
+              textAlign: TextAlign.center,
+              style:
+                  const TextStyle(fontSize: 11.5, height: 1.5, color: _muted)),
+          const SizedBox(height: 16),
+          Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                  color: const Color(0xFFF5F7FB),
+                  borderRadius: BorderRadius.circular(15)),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('DOCUMENT SUMMARY',
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: _royal,
+                            fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 6),
+                    Text(attachment.summary,
+                        style: const TextStyle(fontSize: 12, height: 1.45)),
+                  ])),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+                child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(tr('Close')))),
+            const SizedBox(width: 9),
+            Expanded(
+                child: FilledButton.icon(
+                    onPressed: () => _downloadApprovalAttachment(
+                        context, approval, attachment),
+                    icon: const Icon(Icons.download_rounded, size: 17),
+                    label: Text(tr('Download')))),
+          ]),
+        ]),
+      ),
+    );
+
+Future<void> _downloadApprovalAttachment(BuildContext context,
+    LeadershipApproval approval, _ApprovalAttachment attachment) async {
+  final document = pw.Document(title: attachment.name);
+  document.addPage(pw.Page(
+      build: (_) => pw.Padding(
+            padding: const pw.EdgeInsets.all(28),
+            child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(attachment.name,
+                      style: pw.TextStyle(
+                          fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                  pw.SizedBox(height: 8),
+                  pw.Text('Supporting document for ${approval.title}',
+                      style: const pw.TextStyle(color: PdfColors.grey700)),
+                  pw.SizedBox(height: 20),
+                  pw.Text(attachment.summary,
+                      style: const pw.TextStyle(fontSize: 12.5)),
+                  pw.SizedBox(height: 20),
+                  pw.Text('Uploaded by ${attachment.uploadedBy}',
+                      style: const pw.TextStyle(
+                          fontSize: 11.5, color: PdfColors.grey700)),
+                ]),
+          )));
+  await Printing.sharePdf(
+      bytes: await document.save(),
+      filename: attachment.name.toLowerCase().replaceAll(' ', '_'));
+}
+
 Future<void> _confirmApprovalDecision(
     BuildContext context, LeadershipApproval item, String decision) async {
   final note = TextEditingController();
@@ -2769,7 +3066,7 @@ Future<void> _confirmApprovalDecision(
           decision == 'Approved'
               ? 'This decision will be recorded against your leadership identity.'
               : 'Add a clear reason so the requesting team knows the next action.',
-          style: const TextStyle(fontSize: 11, color: _muted),
+          style: const TextStyle(fontSize: 12.5, color: _muted),
         ),
         const SizedBox(height: 13),
         TextField(
@@ -2791,7 +3088,7 @@ Future<void> _confirmApprovalDecision(
             Expanded(
               child: Text(
                   'Face ID or device PIN confirmation will protect this decision.',
-                  style: TextStyle(fontSize: 9.5, color: _muted)),
+                  style: TextStyle(fontSize: 11.5, color: _muted)),
             ),
           ]),
         ],
@@ -2799,7 +3096,7 @@ Future<void> _confirmApprovalDecision(
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel')),
+            child: Text(tr('Cancel'))),
         FilledButton(
           onPressed: () {
             if (decision != 'Approved' && note.text.trim().isEmpty) {
@@ -2840,11 +3137,11 @@ class _DecisionValue extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label,
               style: TextStyle(
-                  fontSize: 7.5, color: color, fontWeight: FontWeight.w900)),
+                  fontSize: 11, color: color, fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
           Text(value,
               style:
-                  const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
         ]),
       );
 }
@@ -2869,11 +3166,15 @@ class _ApprovalDetailRow extends StatelessWidget {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label,
                   style: const TextStyle(
-                      fontSize: 9, color: _muted, fontWeight: FontWeight.w700)),
+                      fontSize: 11.5,
+                      color: _muted,
+                      fontWeight: FontWeight.w700)),
               const SizedBox(height: 3),
               Text(value.isEmpty ? 'Not provided' : value,
                   style: const TextStyle(
-                      fontSize: 11, height: 1.35, fontWeight: FontWeight.w700)),
+                      fontSize: 12.5,
+                      height: 1.35,
+                      fontWeight: FontWeight.w700)),
             ]),
           ),
         ]),
@@ -2886,7 +3187,7 @@ class LeadershipAlertsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Priority alerts')),
+        appBar: AppBar(title: Text(tr('Priority alerts'))),
         body: BlocBuilder<LeadershipBloc, LeadershipState>(
           builder: (context, state) {
             final data = state is LeadershipReady ? state.data.alerts : alerts;
@@ -2946,7 +3247,7 @@ class _LeadershipAnnouncementPageState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Publish announcement')),
+        appBar: AppBar(title: Text(tr('Publish announcement'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -3017,13 +3318,38 @@ class _LeadershipAnnouncementPageState
       );
 }
 
-class LeadershipFinancePage extends StatelessWidget {
+class LeadershipFinancePage extends StatefulWidget {
   const LeadershipFinancePage({required this.data, super.key});
   final LeadershipSnapshot data;
 
   @override
+  State<LeadershipFinancePage> createState() => _LeadershipFinancePageState();
+}
+
+class _LeadershipFinancePageState extends State<LeadershipFinancePage> {
+  String selectedClass = 'All classes';
+
+  LeadershipSnapshot get data => widget.data;
+
+  List<String> get classes {
+    final values = data.outstandingFeeStudents
+        .map((item) => item.className)
+        .toSet()
+        .toList()
+      ..sort();
+    return ['All classes', ...values];
+  }
+
+  List<OutstandingFeeStudent> get visibleStudents =>
+      selectedClass == 'All classes'
+          ? data.outstandingFeeStudents
+          : data.outstandingFeeStudents
+              .where((item) => item.className == selectedClass)
+              .toList();
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Finance overview')),
+        appBar: AppBar(title: const Text('Collection intelligence')),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -3057,9 +3383,207 @@ class LeadershipFinancePage extends StatelessWidget {
               message:
                   '₹2.18L is more than 30 days overdue. Collection ownership is assigned to the Accounts Office.',
             ),
+            const SizedBox(height: 13),
+            Row(children: [
+              Expanded(
+                  child: _ServiceMetric(
+                      label: '0–30 days', value: '₹4.62L', color: _green)),
+              SizedBox(width: 8),
+              Expanded(
+                  child: _ServiceMetric(
+                      label: '31–60 days',
+                      value: '₹1.34L',
+                      color: Color(0xFFE89718))),
+              SizedBox(width: 8),
+              Expanded(
+                  child: _ServiceMetric(
+                      label: '60+ days',
+                      value: '₹84K',
+                      color: SchoolBrand.primary)),
+            ]),
+            const SizedBox(height: 8),
+            const Text(
+              'Recovery owner: Accounts Manager · Follow-up history and payment plans are recorded against each account.',
+              style: TextStyle(fontSize: 11.5, height: 1.4, color: _muted),
+            ),
+            const SizedBox(height: 13),
+            _OutstandingFeeList(
+              schoolName: data.profile.schoolName,
+              selectedClass: selectedClass,
+              classes: classes,
+              students: visibleStudents,
+              onClassChanged: (value) =>
+                  setState(() => selectedClass = value ?? 'All classes'),
+            ),
           ],
         ),
       );
+}
+
+class _OutstandingFeeList extends StatelessWidget {
+  const _OutstandingFeeList({
+    required this.schoolName,
+    required this.selectedClass,
+    required this.classes,
+    required this.students,
+    required this.onClassChanged,
+  });
+
+  final String schoolName;
+  final String selectedClass;
+  final List<String> classes;
+  final List<OutstandingFeeStudent> students;
+  final ValueChanged<String?> onClassChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE5E9F0)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Class-wise outstanding list',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          const Text(
+            'See which students have dues and the fee category for each outstanding amount.',
+            style: TextStyle(fontSize: 12, height: 1.4, color: _muted),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                initialValue: selectedClass,
+                decoration: const InputDecoration(
+                  labelText: 'Class',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: classes
+                    .map((item) =>
+                        DropdownMenuItem(value: item, child: Text(item)))
+                    .toList(),
+                onChanged: onClassChanged,
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilledButton.icon(
+              onPressed: students.isEmpty
+                  ? null
+                  : () => _downloadOutstandingFeeReport(
+                      context, schoolName, selectedClass, students),
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('Download list'),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          Text(
+            '${students.length} fee records · ${_money.format(students.fold<double>(0, (sum, item) => sum + item.outstandingAmount))} outstanding',
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          ...students.map((item) => Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7F9FC),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.studentName,
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 3),
+                        Text('${item.admissionNumber} · ${item.className}',
+                            style:
+                                const TextStyle(fontSize: 11.5, color: _muted)),
+                        Text(item.feeCategory,
+                            style: TextStyle(
+                                fontSize: 12, color: SchoolBrand.primary)),
+                      ],
+                    ),
+                  ),
+                  Text(_money.format(item.outstandingAmount),
+                      style: TextStyle(
+                          color: SchoolBrand.primary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900)),
+                ]),
+              )),
+        ]),
+      );
+}
+
+Future<void> _downloadOutstandingFeeReport(
+  BuildContext context,
+  String schoolName,
+  String selectedClass,
+  List<OutstandingFeeStudent> students,
+) async {
+  try {
+    final document = pw.Document(
+        title: 'Class-wise outstanding fee list', author: schoolName);
+    final total =
+        students.fold<double>(0, (sum, item) => sum + item.outstandingAmount);
+    document.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4.landscape,
+      margin: const pw.EdgeInsets.all(32),
+      build: (_) => [
+        pw.Text(schoolName.toUpperCase(),
+            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 4),
+        pw.Text('Class-wise outstanding fee list · $selectedClass'),
+        pw.Text(
+            'Generated ${DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now())}',
+            style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey700)),
+        pw.SizedBox(height: 14),
+        pw.Text(
+            '${students.length} fee records · ${_money.format(total)} outstanding',
+            style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 10),
+        pw.TableHelper.fromTextArray(
+          headers: const [
+            'Admission No.',
+            'Student',
+            'Class',
+            'Fee category',
+            'Outstanding'
+          ],
+          data: students
+              .map((item) => [
+                    item.admissionNumber,
+                    item.studentName,
+                    item.className,
+                    item.feeCategory,
+                    _money.format(item.outstandingAmount),
+                  ])
+              .toList(),
+          headerDecoration:
+              pw.BoxDecoration(color: PdfColor.fromHex('#EAF0FC')),
+          headerStyle:
+              pw.TextStyle(fontSize: 11.5, fontWeight: pw.FontWeight.bold),
+          cellStyle: const pw.TextStyle(fontSize: 11),
+          cellPadding: const pw.EdgeInsets.all(7),
+        ),
+      ],
+    ));
+    final safeClass = selectedClass.toLowerCase().replaceAll(' ', '_');
+    await Printing.sharePdf(
+      bytes: await document.save(),
+      filename: 'orison_${safeClass}_outstanding_fees.pdf',
+    );
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Unable to prepare the outstanding fee list.')));
+    }
+  }
 }
 
 class _FinanceBreakdown extends StatelessWidget {
@@ -3088,10 +3612,10 @@ class _FinanceBreakdown extends StatelessWidget {
           Expanded(
               child: Text(title,
                   style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w900))),
+                      fontSize: 13, fontWeight: FontWeight.w900))),
           Text('${(progress * 100).toStringAsFixed(1)}%',
               style: TextStyle(
-                  color: color, fontSize: 11, fontWeight: FontWeight.w900)),
+                  color: color, fontSize: 12.5, fontWeight: FontWeight.w900)),
         ]),
         const SizedBox(height: 9),
         ClipRRect(
@@ -3105,37 +3629,162 @@ class _FinanceBreakdown extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         Text('${_money.format(collected)} of ${_money.format(target)}',
-            style: const TextStyle(fontSize: 9.5, color: _muted)),
+            style: const TextStyle(fontSize: 11.5, color: _muted)),
       ]),
     );
   }
 }
 
-class LeadershipAttendancePage extends StatelessWidget {
+class LeadershipAttendancePage extends StatefulWidget {
   const LeadershipAttendancePage({required this.data, super.key});
   final LeadershipSnapshot data;
+
+  @override
+  State<LeadershipAttendancePage> createState() =>
+      _LeadershipAttendancePageState();
+}
+
+class _LeadershipAttendancePageState extends State<LeadershipAttendancePage> {
+  late DateTime selectedDate;
+
+  LeadershipSnapshot get data => widget.data;
+
+  @override
+  void initState() {
+    super.initState();
+    selectedDate = DateUtils.dateOnly(DateTime.now());
+  }
+
+  bool get isToday => DateUtils.isSameDay(selectedDate, DateTime.now());
+
+  List<AttendanceDivision> get divisions {
+    final daysAgo =
+        DateUtils.dateOnly(DateTime.now()).difference(selectedDate).inDays;
+    final studentAdjustments = [0, -8, 5, -13, 3, -6, 9];
+    final staffAdjustments = [0, -1, 0, -2, 1, -1, 0];
+    final studentAdjustment = studentAdjustments[daysAgo.abs() % 7];
+    final staffAdjustment = staffAdjustments[daysAgo.abs() % 7];
+    return data.attendanceDivisions
+        .map((item) => AttendanceDivision(
+              label: item.label,
+              studentsPresent: (item.studentsPresent + studentAdjustment)
+                  .clamp(0, item.totalStudents),
+              totalStudents: item.totalStudents,
+              staffPresent: (item.staffPresent + staffAdjustment)
+                  .clamp(0, item.totalStaff),
+              totalStaff: item.totalStaff,
+            ))
+        .toList();
+  }
+
+  double get studentRate =>
+      divisions.fold<int>(0, (sum, item) => sum + item.studentsPresent) /
+      divisions.fold<int>(0, (sum, item) => sum + item.totalStudents) *
+      100;
+
+  double get staffRate =>
+      divisions.fold<int>(0, (sum, item) => sum + item.staffPresent) /
+      divisions.fold<int>(0, (sum, item) => sum + item.totalStaff) *
+      100;
+
+  int get lateArrivals {
+    final daysAgo =
+        DateUtils.dateOnly(DateTime.now()).difference(selectedDate).inDays;
+    return [37, 29, 43, 31, 24, 39, 27][daysAgo.abs() % 7];
+  }
+
+  Future<void> selectFromCalendar() async {
+    final value = await showDatePicker(
+      context: context,
+      initialDate: selectedDate,
+      firstDate: DateUtils.dateOnly(DateTime.now())
+          .subtract(const Duration(days: 365)),
+      lastDate: DateUtils.dateOnly(DateTime.now()),
+      helpText: 'Select attendance date',
+    );
+    if (value != null) setState(() => selectedDate = value);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Attendance overview')),
+        appBar: AppBar(title: Text(tr('Attendance overview'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             _PageHero(
               eyebrow: 'DAILY PRESENCE',
-              title: '${data.studentAttendance}% student attendance',
+              title: '${studentRate.toStringAsFixed(1)}% student attendance',
               subtitle:
-                  '${data.staffAttendance}% staff attendance · Updated 09:32 AM',
+                  '${staffRate.toStringAsFixed(1)}% staff attendance · ${isToday ? 'Updated 09:32 AM' : DateFormat('EEE, dd MMM yyyy').format(selectedDate)}',
               icon: Icons.how_to_reg_rounded,
             ),
-            const SizedBox(height: 17),
-            ...data.attendanceDivisions
-                .map((item) => _DivisionAttendanceCard(item: item)),
             const SizedBox(height: 10),
-            const _EmptyPanel(
+            OutlinedButton.icon(
+              onPressed: () =>
+                  _open(context, const DirectorAttendanceCompliancePage()),
+              icon: const Icon(Icons.fact_check_outlined),
+              label:
+                  const Text('Open register submission and correction audit'),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: const Color(0xFFE5E9F0)),
+              ),
+              child: Row(children: [
+                IconButton(
+                  tooltip: 'Previous day',
+                  onPressed: () => setState(() => selectedDate =
+                      selectedDate.subtract(const Duration(days: 1))),
+                  icon: const Icon(Icons.chevron_left_rounded),
+                ),
+                Expanded(
+                  child: InkWell(
+                    onTap: selectFromCalendar,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.calendar_month_rounded,
+                                size: 18, color: _royal),
+                            const SizedBox(width: 7),
+                            Text(
+                              isToday
+                                  ? 'Today · ${DateFormat('dd MMM yyyy').format(selectedDate)}'
+                                  : DateFormat('EEE, dd MMM yyyy')
+                                      .format(selectedDate),
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w900),
+                            ),
+                          ]),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Next day',
+                  onPressed: isToday
+                      ? null
+                      : () => setState(() => selectedDate =
+                          selectedDate.add(const Duration(days: 1))),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 17),
+            ...divisions.map((item) => _DivisionAttendanceCard(item: item)),
+            const SizedBox(height: 10),
+            _EmptyPanel(
                 icon: Icons.access_time_rounded,
-                title: '37 late arrivals today',
-                message:
-                    'Senior School accounts for 19. The discipline team is following up with repeat cases.'),
+                title:
+                    '$lateArrivals late arrivals ${isToday ? 'today' : 'on this date'}',
+                message: isToday
+                    ? 'Senior School accounts for 19. The discipline team is following up with repeat cases.'
+                    : 'Historical attendance record for ${DateFormat('dd MMM yyyy').format(selectedDate)}. Tap the calendar to review another date.'),
           ],
         ),
       );
@@ -3146,25 +3795,32 @@ class LeadershipAdmissionsPage extends StatelessWidget {
   final LeadershipSnapshot data;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Admissions')),
+        appBar: AppBar(title: Text(tr('Admissions'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             _PageHero(
               eyebrow: 'ADMISSION PERFORMANCE',
-              title: '${data.admissionConversion}% conversion',
+              title: '${data.admissionConversion}% assessments admitted',
               subtitle:
-                  '153 confirmed admissions · 31 offers awaiting response',
+                  '153 of 221 assessed students confirmed admission · 31 offers awaiting response',
               icon: Icons.person_add_alt_1_rounded,
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: () =>
+                  _open(context, const DirectorAdmissionsCrmPage()),
+              icon: const Icon(Icons.person_search_rounded),
+              label: const Text('Open lead ownership and follow-up CRM'),
             ),
             const SizedBox(height: 16),
             _AdmissionFunnel(data: data),
             const SizedBox(height: 13),
             const _EmptyPanel(
               icon: Icons.phone_callback_rounded,
-              title: '18 inquiries need follow-up',
+              title: 'Contact 18 pending inquiries',
               message:
-                  'Six have had no contact for more than 48 hours. Admission counsellor ownership is visible in the web portal.',
+                  'Six families have waited more than 48 hours. Ask the assigned admission counsellors to contact them today.',
             ),
           ],
         ),
@@ -3176,7 +3832,7 @@ class LeadershipStaffPage extends StatelessWidget {
   final LeadershipSnapshot data;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Staff & HR')),
+        appBar: AppBar(title: Text(tr('Staff & HR'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -3192,23 +3848,40 @@ class LeadershipStaffPage extends StatelessWidget {
                 department: 'Academic staff',
                 present: '68/72 present',
                 vacancy: '2 vacancies',
+                solution:
+                    'Prioritise Mathematics and Science hiring. Use approved substitute teachers until appointments are completed.',
+                actionLabel: 'Review hiring plan',
                 color: _royal),
             const _StaffRow(
                 department: 'Administration',
                 present: '12/13 present',
                 vacancy: '1 vacancy',
+                solution:
+                    'Assign a trained front-office backup and begin recruitment for the vacant role this week.',
+                actionLabel: 'Assign HR action',
                 color: _green),
             const _StaffRow(
                 department: 'Operations & support',
                 present: '10/11 present',
                 vacancy: '1 vacancy',
+                solution:
+                    'Use the approved temporary staff roster while HR shortlists permanent candidates.',
+                actionLabel: 'Open staffing plan',
                 color: Color(0xFFE89718)),
             const SizedBox(height: 12),
-            const _EmptyPanel(
+            _StaffSolutionCard(
               icon: Icons.event_busy_rounded,
               title: 'Tomorrow’s substitution risk',
-              message:
+              problem:
                   'Two faculty leave requests overlap during the first three periods. Timetable adjustment is pending.',
+              solution:
+                  'Move the available subject teacher to Periods 1–3 and use the free-period teacher for the remaining class. Notify both teachers before 4:00 PM today.',
+              actionLabel: 'Approve timetable adjustment',
+              onAction: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content: Text(
+                        'Timetable adjustment sent to the academic coordinator for confirmation.')),
+              ),
             ),
           ],
         ),
@@ -3220,11 +3893,15 @@ class _StaffRow extends StatelessWidget {
     required this.department,
     required this.present,
     required this.vacancy,
+    required this.solution,
+    required this.actionLabel,
     required this.color,
   });
   final String department;
   final String present;
   final String vacancy;
+  final String solution;
+  final String actionLabel;
   final Color color;
   @override
   Widget build(BuildContext context) => Container(
@@ -3234,22 +3911,124 @@ class _StaffRow extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: const Color(0xFFE5E9F0))),
-        child: Row(children: [
-          CircleAvatar(
-              backgroundColor: color.withValues(alpha: .1),
-              child: Icon(Icons.groups_rounded, color: color)),
-          const SizedBox(width: 11),
-          Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(
+                backgroundColor: color.withValues(alpha: .1),
+                child: Icon(Icons.groups_rounded, color: color)),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(department,
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w900)),
+                    Text(present,
+                        style: const TextStyle(fontSize: 11.5, color: _muted)),
+                  ]),
+            ),
+            _Pill(text: vacancy, color: color),
+          ]),
+          const SizedBox(height: 11),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .06),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text('Recommended solution: $solution',
+                style: const TextStyle(fontSize: 11.5, height: 1.4)),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('$actionLabel opened for $department.')),
+              ),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+              label: Text(actionLabel),
+            ),
+          ),
+        ]),
+      );
+}
+
+class _StaffSolutionCard extends StatelessWidget {
+  const _StaffSolutionCard({
+    required this.icon,
+    required this.title,
+    required this.problem,
+    required this.solution,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String problem;
+  final String solution;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE5E9F0)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(
+              backgroundColor: const Color(0xFFEEF3FF),
+              child: Icon(icon, color: _royal),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 3),
+                    Text(problem,
+                        style: const TextStyle(
+                            fontSize: 11.5, height: 1.35, color: _muted)),
+                  ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF8F3),
+              borderRadius: BorderRadius.circular(12),
+            ),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(department,
-                  style: const TextStyle(
-                      fontSize: 12.5, fontWeight: FontWeight.w900)),
-              Text(present,
-                  style: const TextStyle(fontSize: 9.5, color: _muted)),
+              const Text('RECOMMENDED SOLUTION',
+                  style: TextStyle(
+                      color: _green,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900)),
+              const SizedBox(height: 5),
+              Text(solution, style: const TextStyle(fontSize: 12, height: 1.4)),
             ]),
           ),
-          _Pill(text: vacancy, color: color),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: onAction,
+              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+              label: Text(actionLabel),
+            ),
+          ),
         ]),
       );
 }
@@ -3270,21 +4049,20 @@ class LeadershipTransportPage extends StatelessWidget {
               icon: Icons.directions_bus_rounded,
             ),
             const SizedBox(height: 16),
-            const _RouteRow(
-                route: 'Route 02 · North Zone',
-                eta: 'Completed',
-                students: '58 students',
-                delayed: false),
-            const _RouteRow(
-                route: 'Route 07 · Lake View',
-                eta: '18 min late',
-                students: '46 students',
-                delayed: true),
-            const _RouteRow(
-                route: 'Route 11 · Central',
-                eta: 'On time',
-                students: '61 students',
-                delayed: false),
+            const Text('Select any bus to track live',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3),
+            const Text(
+                'GPS positions refresh automatically. Tap a route for its current location, next stop and driver details.',
+                style: TextStyle(fontSize: 11.5, height: 1.4, color: _muted)),
+            const SizedBox(height: 12),
+            ..._liveBusRoutes.map((item) => _RouteRow(
+                  route: '${item.route} · ${item.zone}',
+                  eta: item.status,
+                  students: '${item.students} students · ${item.busNumber}',
+                  delayed: item.delayed,
+                  onTap: () => _openLiveBusTracking(context, item),
+                )),
             const SizedBox(height: 12),
             const _EmptyPanel(
               icon: Icons.health_and_safety_rounded,
@@ -3302,38 +4080,364 @@ class _RouteRow extends StatelessWidget {
       {required this.route,
       required this.eta,
       required this.students,
-      required this.delayed});
+      required this.delayed,
+      required this.onTap});
   final String route;
   final String eta;
   final String students;
   final bool delayed;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
     final color = delayed ? SchoolBrand.primary : _green;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE5E9F0))),
-      child: Row(children: [
-        CircleAvatar(
-            backgroundColor: color.withValues(alpha: .1),
-            child: Icon(Icons.directions_bus_filled_rounded, color: color)),
-        const SizedBox(width: 11),
-        Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(route,
-              style:
-                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
-          Text(students, style: const TextStyle(fontSize: 9.5, color: _muted)),
-        ])),
-        _Pill(text: eta, color: color),
-      ]),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE5E9F0))),
+        child: Row(children: [
+          CircleAvatar(
+              backgroundColor: color.withValues(alpha: .1),
+              child: Icon(Icons.directions_bus_filled_rounded, color: color)),
+          const SizedBox(width: 11),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(route,
+                    style: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w900)),
+                Text(students,
+                    style: const TextStyle(fontSize: 11.5, color: _muted)),
+              ])),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            _Pill(text: eta, color: color),
+            const SizedBox(height: 4),
+            const Row(children: [
+              Text('Track live',
+                  style: TextStyle(
+                      color: _royal,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800)),
+              Icon(Icons.chevron_right_rounded, size: 15, color: _royal),
+            ]),
+          ]),
+        ]),
+      ),
     );
   }
+}
+
+class _LiveBusRoute {
+  const _LiveBusRoute({
+    required this.route,
+    required this.zone,
+    required this.busNumber,
+    required this.students,
+    required this.status,
+    required this.currentLocation,
+    required this.nextStop,
+    required this.eta,
+    required this.driver,
+    required this.speed,
+    this.delayed = false,
+  });
+
+  final String route;
+  final String zone;
+  final String busNumber;
+  final int students;
+  final String status;
+  final String currentLocation;
+  final String nextStop;
+  final String eta;
+  final String driver;
+  final String speed;
+  final bool delayed;
+}
+
+const _liveBusRoutes = [
+  _LiveBusRoute(
+      route: 'Route 01',
+      zone: 'East Park',
+      busNumber: 'TS 09 AB 2101',
+      students: 54,
+      status: 'On time',
+      currentLocation: 'East Park Junction',
+      nextStop: 'Green Meadows',
+      eta: '6 min',
+      driver: 'Ramesh Kumar',
+      speed: '28 km/h'),
+  _LiveBusRoute(
+      route: 'Route 02',
+      zone: 'North Zone',
+      busNumber: 'TS 09 AB 2102',
+      students: 58,
+      status: 'Near school',
+      currentLocation: 'North Avenue',
+      nextStop: 'School Gate',
+      eta: '9 min',
+      driver: 'Suresh Yadav',
+      speed: '32 km/h'),
+  _LiveBusRoute(
+      route: 'Route 03',
+      zone: 'Hill View',
+      busNumber: 'TS 09 AB 2103',
+      students: 51,
+      status: 'On time',
+      currentLocation: 'Hill View Road',
+      nextStop: 'Temple Circle',
+      eta: '4 min',
+      driver: 'Mohan Rao',
+      speed: '24 km/h'),
+  _LiveBusRoute(
+      route: 'Route 04',
+      zone: 'West End',
+      busNumber: 'TS 09 AB 2104',
+      students: 56,
+      status: 'On time',
+      currentLocation: 'West End Mall',
+      nextStop: 'Oak Residency',
+      eta: '7 min',
+      driver: 'Anil Singh',
+      speed: '30 km/h'),
+  _LiveBusRoute(
+      route: 'Route 05',
+      zone: 'River Side',
+      busNumber: 'TS 09 AB 2105',
+      students: 49,
+      status: 'On time',
+      currentLocation: 'River Bridge',
+      nextStop: 'Lotus Colony',
+      eta: '5 min',
+      driver: 'Prakash Reddy',
+      speed: '26 km/h'),
+  _LiveBusRoute(
+      route: 'Route 06',
+      zone: 'Airport Road',
+      busNumber: 'TS 09 AB 2106',
+      students: 47,
+      status: 'On time',
+      currentLocation: 'Airport Flyover',
+      nextStop: 'Skyline Towers',
+      eta: '8 min',
+      driver: 'Kiran Das',
+      speed: '35 km/h'),
+  _LiveBusRoute(
+      route: 'Route 07',
+      zone: 'Lake View',
+      busNumber: 'TS 09 AB 2107',
+      students: 46,
+      status: '18 min late',
+      currentLocation: 'Lake View Signal',
+      nextStop: 'Sunrise Apartments',
+      eta: '12 min',
+      driver: 'Vijay Kumar',
+      speed: '14 km/h',
+      delayed: true),
+  _LiveBusRoute(
+      route: 'Route 08',
+      zone: 'Old City',
+      busNumber: 'TS 09 AB 2108',
+      students: 53,
+      status: 'On time',
+      currentLocation: 'Clock Tower',
+      nextStop: 'Central Library',
+      eta: '6 min',
+      driver: 'Imran Ali',
+      speed: '22 km/h'),
+  _LiveBusRoute(
+      route: 'Route 09',
+      zone: 'South Gate',
+      busNumber: 'TS 09 AB 2109',
+      students: 55,
+      status: 'On time',
+      currentLocation: 'South Gate Circle',
+      nextStop: 'Palm Enclave',
+      eta: '5 min',
+      driver: 'Naveen Sharma',
+      speed: '29 km/h'),
+  _LiveBusRoute(
+      route: 'Route 10',
+      zone: 'Tech Park',
+      busNumber: 'TS 09 AB 2110',
+      students: 52,
+      status: 'On time',
+      currentLocation: 'Tech Park Main Road',
+      nextStop: 'Cyber Heights',
+      eta: '7 min',
+      driver: 'Satish Naidu',
+      speed: '31 km/h'),
+  _LiveBusRoute(
+      route: 'Route 11',
+      zone: 'Central',
+      busNumber: 'TS 09 AB 2111',
+      students: 61,
+      status: 'On time',
+      currentLocation: 'Central Station',
+      nextStop: 'Museum Road',
+      eta: '4 min',
+      driver: 'Deepak Verma',
+      speed: '21 km/h'),
+  _LiveBusRoute(
+      route: 'Route 12',
+      zone: 'Garden City',
+      busNumber: 'TS 09 AB 2112',
+      students: 52,
+      status: 'On time',
+      currentLocation: 'Garden City Arch',
+      nextStop: 'Rose Residency',
+      eta: '8 min',
+      driver: 'Arun Patel',
+      speed: '27 km/h'),
+];
+
+void _openLiveBusTracking(BuildContext context, _LiveBusRoute route) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        padding: EdgeInsets.fromLTRB(
+            18, 12, 18, 22 + MediaQuery.paddingOf(context).bottom),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                  color: const Color(0xFFD6DBE4),
+                  borderRadius: BorderRadius.circular(4))),
+          const SizedBox(height: 16),
+          Row(children: [
+            const CircleAvatar(
+                backgroundColor: Color(0xFFEAF8F3),
+                child:
+                    Icon(Icons.directions_bus_filled_rounded, color: _green)),
+            const SizedBox(width: 11),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text('${route.route} · ${route.zone}',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w900)),
+                  Text(route.busNumber,
+                      style: const TextStyle(fontSize: 12, color: _muted)),
+                ])),
+            _Pill(
+                text: route.status,
+                color: route.delayed ? SchoolBrand.primary : _green),
+          ]),
+          const SizedBox(height: 16),
+          Container(
+            height: 160,
+            width: double.infinity,
+            decoration: BoxDecoration(
+                color: const Color(0xFFEAF0F6),
+                borderRadius: BorderRadius.circular(18)),
+            child: Stack(children: [
+              Positioned.fill(child: CustomPaint(painter: _RouteMapPainter())),
+              const Positioned(
+                  left: 34,
+                  bottom: 30,
+                  child:
+                      Icon(Icons.location_on_rounded, color: _royal, size: 30)),
+              Positioned(
+                  right: 38,
+                  top: 24,
+                  child: CircleAvatar(
+                      backgroundColor: SchoolBrand.primary,
+                      child: const Icon(Icons.directions_bus_rounded,
+                          color: Colors.white, size: 20))),
+              const Positioned(
+                  right: 12,
+                  bottom: 10,
+                  child: Text('GPS updated just now',
+                      style: TextStyle(fontSize: 11, color: _muted))),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          _LiveTrackingDetail(
+              icon: Icons.my_location_rounded,
+              label: 'Current location',
+              value: route.currentLocation),
+          _LiveTrackingDetail(
+              icon: Icons.pin_drop_rounded,
+              label: 'Next stop',
+              value: '${route.nextStop} · ETA ${route.eta}'),
+          _LiveTrackingDetail(
+              icon: Icons.person_rounded, label: 'Driver', value: route.driver),
+          _LiveTrackingDetail(
+              icon: Icons.speed_rounded,
+              label: 'Current speed',
+              value: route.speed),
+          const SizedBox(height: 8),
+          SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                          content: Text(
+                              'Calling transport desk for ${route.route}.'))),
+                  icon: const Icon(Icons.call_rounded),
+                  label: const Text('Contact transport desk'))),
+        ]),
+      ),
+    );
+
+class _LiveTrackingDetail extends StatelessWidget {
+  const _LiveTrackingDetail(
+      {required this.icon, required this.label, required this.value});
+  final IconData icon;
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Icon(icon, size: 18, color: _royal),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text(label,
+                  style: const TextStyle(fontSize: 12, color: _muted))),
+          Text(value,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))
+        ]),
+      );
+}
+
+class _RouteMapPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final road = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 14
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final route = Paint()
+      ..color = _royal
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final path = Path()
+      ..moveTo(42, size.height - 36)
+      ..cubicTo(size.width * .28, size.height * .38, size.width * .66,
+          size.height * .8, size.width - 48, 38);
+    canvas.drawPath(path, road);
+    canvas.drawPath(path, route);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class LeadershipBranchesPage extends StatelessWidget {
@@ -3391,7 +4495,7 @@ class LeadershipBranchesPage extends StatelessWidget {
                 Row(children: [
                   Expanded(
                       child: _MiniValue(
-                          label: 'Attendance',
+                          label: tr('Attendance'),
                           value: '${item.attendance}%',
                           color: _royal)),
                   Expanded(
@@ -3434,12 +4538,32 @@ class LeadershipCalendarPage extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const _PageHero(
+            _PageHero(
                 eyebrow: 'TODAY’S AGENDA',
-                title: '3 leadership commitments',
-                subtitle: 'Tuesday · 18 August · Main Campus',
+                title: '${events.length} leadership commitments',
+                subtitle:
+                    '${DateFormat('EEEE · dd MMMM yyyy').format(DateTime.now())} · Main Campus',
                 icon: Icons.calendar_month_rounded),
             const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF8F3),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Row(children: [
+                Icon(Icons.admin_panel_settings_outlined,
+                    color: _green, size: 19),
+                SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Each event shows the staff member and authorised role that last updated it.',
+                    style: TextStyle(fontSize: 11.5, height: 1.4),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 12),
             ...events.map((event) => _CalendarCard(event: event)),
           ],
         ),
@@ -3455,9 +4579,9 @@ class LeadershipReportsPage extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const _PageHero(
+            _PageHero(
                 eyebrow: 'BOARD-READY INFORMATION',
-                title: 'Reports & exports',
+                title: tr('Reports & exports'),
                 subtitle: 'Verified summaries generated from the school ERP.',
                 icon: Icons.analytics_rounded),
             const SizedBox(height: 16),
@@ -3517,9 +4641,9 @@ class _ReportRow extends StatelessWidget {
               child: Icon(icon, color: _royal)),
           title: Text(title,
               style:
-                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                  const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
           subtitle: Text(subtitle,
-              style: const TextStyle(fontSize: 9.5, color: _muted)),
+              style: const TextStyle(fontSize: 11.5, color: _muted)),
           trailing: IconButton(
               onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('$title prepared for download'))),
@@ -3533,15 +4657,15 @@ class LeadershipSettingsPage extends StatelessWidget {
   final LeadershipProfile profile;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Leadership settings')),
+        appBar: AppBar(title: Text(tr('Leadership settings'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [_midnight, Color(0xFF6A3B45)]),
+                  gradient: AppLook.gradient(AppLook.gradient(
+                      LinearGradient(colors: [_midnight, Color(0xFF6A3B45)]))),
                   borderRadius: BorderRadius.circular(23)),
               child: Row(children: [
                 const CircleAvatar(
@@ -3561,11 +4685,12 @@ class LeadershipSettingsPage extends StatelessWidget {
                               fontWeight: FontWeight.w900)),
                       Text('${profile.designation} · ${profile.campus}',
                           style: const TextStyle(
-                              color: Color(0xFFCDD6E7), fontSize: 10)),
+                              color: Color(0xFFCDD6E7), fontSize: 12)),
                     ])),
               ]),
             ),
             const SizedBox(height: 16),
+            const AppPreferencesSection(),
             const _SettingsRow(
                 icon: Icons.person_outline_rounded,
                 title: 'Leadership profile',
@@ -3588,15 +4713,17 @@ class LeadershipSettingsPage extends StatelessWidget {
                 subtitle: 'Approvals and decisions'),
             const SizedBox(height: 16),
             OutlinedButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                context.read<AuthBloc>().add(SignedOut());
+              onPressed: () async {
+                if (!await confirmLogout(context) || !context.mounted) return;
+                final auth = context.read<AuthBloc>();
+                closeAllPages(context);
+                auth.add(SignedOut());
               },
               style: OutlinedButton.styleFrom(
                   foregroundColor: SchoolBrand.primary,
                   minimumSize: const Size.fromHeight(52)),
               icon: const Icon(Icons.logout_rounded),
-              label: const Text('Log out securely'),
+              label: Text(tr('Log out securely')),
             ),
           ],
         ),
@@ -3616,11 +4743,274 @@ class _SettingsRow extends StatelessWidget {
           leading: Icon(icon, color: _royal),
           title: Text(title,
               style:
-                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
           subtitle: Text(subtitle,
-              style: const TextStyle(fontSize: 9.5, color: _muted)),
+              style: const TextStyle(fontSize: 11.5, color: _muted)),
           trailing: const Icon(Icons.chevron_right_rounded),
         ),
+      );
+}
+
+class LeadershipPayrollPage extends StatelessWidget {
+  const LeadershipPayrollPage({super.key});
+  @override
+  Widget build(BuildContext context) => _OperationalDashboardPage(
+        title: 'Payroll oversight',
+        eyebrow: 'PAYROLL CONTROL',
+        headline: '₹48.72L August payroll',
+        subtitle: '96 employees · Processing closes 25 August',
+        icon: Icons.payments_rounded,
+        metrics: [
+          _OperationalMetricData('Gross payroll', '₹48.72L', _royal),
+          _OperationalMetricData('Exceptions', '3', SchoolBrand.primary),
+          _OperationalMetricData('Verified', '93/96', _green),
+        ],
+        records: [
+          _OperationalRecord(
+            title: 'Bank details pending verification',
+            detail: '2 new employees · Payment hold applied',
+            owner: 'Payroll Executive · Anjali Nair',
+            updated: 'Updated today, 10:18 AM',
+            status: 'Action needed',
+            color: SchoolBrand.primary,
+            action: 'Review employees',
+          ),
+          _OperationalRecord(
+            title: 'Overtime variance above threshold',
+            detail: 'Operations department · ₹18,450 above monthly average',
+            owner: 'HR Manager · Rahul Verma',
+            updated: 'Updated today, 09:42 AM',
+            status: 'Verify',
+            color: Color(0xFFE89718),
+            action: 'Review variance',
+          ),
+          _OperationalRecord(
+            title: 'Statutory deductions reconciled',
+            detail: 'PF, ESI and professional tax matched for 96 employees',
+            owner: 'Finance Manager · Meera Shah',
+            updated: 'Updated today, 08:55 AM',
+            status: 'Completed',
+            color: _green,
+            action: 'View register',
+          ),
+        ],
+      );
+}
+
+class LeadershipStockPurchasePage extends StatelessWidget {
+  const LeadershipStockPurchasePage({super.key});
+  @override
+  Widget build(BuildContext context) => _OperationalDashboardPage(
+        title: 'Stock & purchase',
+        eyebrow: 'PROCUREMENT INTELLIGENCE',
+        headline: '₹8.46L open purchase value',
+        subtitle: '7 requests · 3 low-stock alerts · August budget 71% used',
+        icon: Icons.inventory_2_rounded,
+        metrics: [
+          _OperationalMetricData('Open requests', '7', _royal),
+          _OperationalMetricData('Low stock', '3', SchoolBrand.primary),
+          _OperationalMetricData('Budget used', '71%', Color(0xFFE89718)),
+        ],
+        records: [
+          _OperationalRecord(
+            title: 'Science laboratory consumables',
+            detail: '₹1.28L · Vendor quotations 3/3 received',
+            owner: 'Science HOD · Dr. Nisha Rao',
+            updated: 'Updated today, 10:05 AM',
+            status: 'Approval due',
+            color: SchoolBrand.primary,
+            action: 'Compare quotes',
+          ),
+          _OperationalRecord(
+            title: 'A4 paper below reorder level',
+            detail: '38 reams available · Reorder level 50',
+            owner: 'Store Manager · Rakesh Patel',
+            updated: 'Stock checked today, 09:20 AM',
+            status: 'Low stock',
+            color: Color(0xFFE89718),
+            action: 'Create purchase',
+          ),
+          _OperationalRecord(
+            title: 'Classroom projector purchase',
+            detail: '₹4.95L · 15 units · Delivery expected 24 August',
+            owner: 'Purchase Officer · Sneha Gupta',
+            updated: 'Updated today, 08:48 AM',
+            status: 'Ordered',
+            color: _green,
+            action: 'Track order',
+          ),
+        ],
+      );
+}
+
+class LeadershipSafetyVisitorsPage extends StatelessWidget {
+  const LeadershipSafetyVisitorsPage({super.key});
+  @override
+  Widget build(BuildContext context) => const _OperationalDashboardPage(
+        title: 'Safety & visitors',
+        eyebrow: 'CAMPUS SAFETY',
+        headline: 'Campus operating normally',
+        subtitle: '42 visitors today · 0 critical incidents · All gates online',
+        icon: Icons.security_rounded,
+        metrics: [
+          _OperationalMetricData('On campus', '12', _royal),
+          _OperationalMetricData('Checked out', '30', _green),
+          _OperationalMetricData('Exceptions', '1', Color(0xFFE89718)),
+        ],
+        records: [
+          _OperationalRecord(
+            title: 'Visitor pass exceeded expected duration',
+            detail: 'Pass VIS-2084 · Vendor at Maintenance Block',
+            owner: 'Security Supervisor · Mahesh Singh',
+            updated: 'Flagged 12 min ago',
+            status: 'Check required',
+            color: Color(0xFFE89718),
+            action: 'Contact security',
+          ),
+          _OperationalRecord(
+            title: 'Morning gate safety check completed',
+            detail: 'Main, North and Transport gates verified',
+            owner: 'Safety Officer · Anita Joseph',
+            updated: 'Completed today, 08:15 AM',
+            status: 'Completed',
+            color: _green,
+            action: 'View checklist',
+          ),
+          _OperationalRecord(
+            title: 'Fire equipment inspection',
+            detail: '64/64 devices inspected · Next check 20 September',
+            owner: 'Facilities Manager · Vikram Das',
+            updated: 'Updated yesterday, 04:30 PM',
+            status: 'Compliant',
+            color: _green,
+            action: 'View certificate',
+          ),
+        ],
+      );
+}
+
+class _OperationalMetricData {
+  const _OperationalMetricData(this.label, this.value, this.color);
+  final String label;
+  final String value;
+  final Color color;
+}
+
+class _OperationalRecord {
+  const _OperationalRecord({
+    required this.title,
+    required this.detail,
+    required this.owner,
+    required this.updated,
+    required this.status,
+    required this.color,
+    required this.action,
+  });
+  final String title;
+  final String detail;
+  final String owner;
+  final String updated;
+  final String status;
+  final Color color;
+  final String action;
+}
+
+class _OperationalDashboardPage extends StatelessWidget {
+  const _OperationalDashboardPage({
+    required this.title,
+    required this.eyebrow,
+    required this.headline,
+    required this.subtitle,
+    required this.icon,
+    required this.metrics,
+    required this.records,
+  });
+  final String title;
+  final String eyebrow;
+  final String headline;
+  final String subtitle;
+  final IconData icon;
+  final List<_OperationalMetricData> metrics;
+  final List<_OperationalRecord> records;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _PageHero(
+                eyebrow: eyebrow,
+                title: headline,
+                subtitle: subtitle,
+                icon: icon),
+            const SizedBox(height: 13),
+            Row(
+              children: metrics
+                  .map((item) => Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                              right: item == metrics.last ? 0 : 8),
+                          child: _ServiceMetric(
+                              label: item.label,
+                              value: item.value,
+                              color: item.color),
+                        ),
+                      ))
+                  .toList(),
+            ),
+            const SizedBox(height: 16),
+            const Text('Current records',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            const Text(
+                'Owner and last-update information is shown for accountability.',
+                style: TextStyle(fontSize: 11.5, color: _muted)),
+            const SizedBox(height: 10),
+            ...records.map((record) => _OperationalRecordCard(record: record)),
+          ],
+        ),
+      );
+}
+
+class _OperationalRecordCard extends StatelessWidget {
+  const _OperationalRecordCard({required this.record});
+  final _OperationalRecord record;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: const Color(0xFFE5E9F0)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+                child: Text(record.title,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w900))),
+            _Pill(text: record.status, color: record.color),
+          ]),
+          const SizedBox(height: 5),
+          Text(record.detail,
+              style: const TextStyle(fontSize: 11.5, color: _muted)),
+          const SizedBox(height: 10),
+          Row(children: [
+            const Icon(Icons.verified_user_outlined, size: 14, color: _green),
+            const SizedBox(width: 5),
+            Expanded(
+                child: Text('${record.owner}\n${record.updated}',
+                    style: const TextStyle(
+                        fontSize: 11, height: 1.4, color: _muted))),
+            TextButton(
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('${record.action} opened.'))),
+              child: Text(record.action),
+            ),
+          ]),
+        ]),
       );
 }
 
@@ -3638,15 +5028,266 @@ class LeadershipGenericPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(title)),
-        body: Padding(
+        body: ListView(
           padding: const EdgeInsets.all(16),
-          child: _PageHero(
-              eyebrow: 'LEADERSHIP WORKSPACE',
-              title: headline,
-              subtitle: detail,
-              icon: icon),
+          children: [
+            _PageHero(
+                eyebrow: 'LEADERSHIP WORKSPACE',
+                title: headline,
+                subtitle: detail,
+                icon: icon)
+          ],
         ),
       );
+}
+
+class LeadershipServiceEscalationsPage extends StatefulWidget {
+  const LeadershipServiceEscalationsPage({super.key});
+
+  @override
+  State<LeadershipServiceEscalationsPage> createState() =>
+      _LeadershipServiceEscalationsPageState();
+}
+
+class _LeadershipServiceEscalationsPageState
+    extends State<LeadershipServiceEscalationsPage> {
+  final resolved = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final openTickets = _serviceEscalations
+        .where((ticket) => !resolved.contains(ticket.id))
+        .toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Service escalations')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _PageHero(
+            eyebrow: 'PARENT SERVICE COMMAND',
+            title: '${openTickets.length} escalations need review',
+            subtitle:
+                'Every complaint has an owner, response deadline and recommended resolution.',
+            icon: Icons.support_agent_rounded,
+          ),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+                child: _ServiceMetric(
+                    label: 'Open',
+                    value: '${openTickets.length}',
+                    color: SchoolBrand.primary)),
+            const SizedBox(width: 8),
+            const Expanded(
+                child: _ServiceMetric(
+                    label: 'Within SLA', value: '75%', color: _green)),
+            const SizedBox(width: 8),
+            const Expanded(
+                child: _ServiceMetric(
+                    label: 'Satisfaction', value: '4.6/5', color: _royal)),
+          ]),
+          const SizedBox(height: 16),
+          const Text('Priority resolution queue',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          const Text('Resolve overdue and high-impact parent concerns first.',
+              style: TextStyle(fontSize: 11.5, color: _muted)),
+          const SizedBox(height: 10),
+          if (openTickets.isEmpty)
+            const _EmptyPanel(
+                icon: Icons.task_alt_rounded,
+                title: 'All escalations resolved',
+                message:
+                    'There are no parent service cases awaiting leadership review.'),
+          ...openTickets.map((ticket) => _ServiceEscalationCard(
+                ticket: ticket,
+                onResolve: () => setState(() => resolved.add(ticket.id)),
+              )),
+          if (resolved.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('${resolved.length} resolved in this review',
+                style: const TextStyle(
+                    color: _green, fontSize: 12, fontWeight: FontWeight.w800)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceMetric extends StatelessWidget {
+  const _ServiceMetric(
+      {required this.label, required this.value, required this.color});
+  final String label;
+  final String value;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE5E9F0)),
+        ),
+        child: Column(children: [
+          Text(value,
+              style: TextStyle(
+                  color: color, fontSize: 15, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 2),
+          Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
+        ]),
+      );
+}
+
+class _ServiceEscalation {
+  const _ServiceEscalation({
+    required this.id,
+    required this.title,
+    required this.parent,
+    required this.student,
+    required this.owner,
+    required this.sla,
+    required this.problem,
+    required this.solution,
+    required this.priority,
+  });
+  final String id;
+  final String title;
+  final String parent;
+  final String student;
+  final String owner;
+  final String sla;
+  final String problem;
+  final String solution;
+  final String priority;
+}
+
+const _serviceEscalations = [
+  _ServiceEscalation(
+    id: 'ESC-104',
+    title: 'Fee receipt correction pending',
+    parent: 'Mrs. Kavitha Rao',
+    student: 'Ananya Rao · Class 8-B',
+    owner: 'Accounts Manager',
+    sla: 'Overdue by 2h',
+    problem:
+        'The transport payment is complete, but the receipt still shows an outstanding balance.',
+    solution:
+        'Verify the bank reference, correct the ledger and send the revised receipt to the parent today.',
+    priority: 'Critical',
+  ),
+  _ServiceEscalation(
+    id: 'ESC-109',
+    title: 'Repeated bus delay complaint',
+    parent: 'Mr. Arjun Mehta',
+    student: 'Aarav Mehta · Class 10-A',
+    owner: 'Transport Manager',
+    sla: '1h 25m remaining',
+    problem:
+        'Route 07 arrived late on three days this week without a clear update to parents.',
+    solution:
+        'Call the parent, share today’s GPS delay reason and approve a revised pickup buffer for Route 07.',
+    priority: 'High',
+  ),
+  _ServiceEscalation(
+    id: 'ESC-113',
+    title: 'Academic callback requested',
+    parent: 'Mrs. Sara Joseph',
+    student: 'Mira Joseph · Class 6-A',
+    owner: 'Academic Coordinator',
+    sla: '3h 10m remaining',
+    problem:
+        'The parent needs clarification about the student’s Mathematics support plan.',
+    solution:
+        'Arrange a joint callback with the Mathematics teacher and share the four-week support plan.',
+    priority: 'Medium',
+  ),
+];
+
+class _ServiceEscalationCard extends StatelessWidget {
+  const _ServiceEscalationCard({required this.ticket, required this.onResolve});
+  final _ServiceEscalation ticket;
+  final VoidCallback onResolve;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ticket.priority == 'Critical'
+        ? SchoolBrand.primary
+        : ticket.priority == 'High'
+            ? const Color(0xFFE89718)
+            : _royal;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5E9F0)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+              child: Text(ticket.title,
+                  style: const TextStyle(
+                      fontSize: 13.5, fontWeight: FontWeight.w900))),
+          _Pill(text: ticket.priority, color: color),
+        ]),
+        const SizedBox(height: 5),
+        Text('${ticket.parent} · ${ticket.student}',
+            style: const TextStyle(fontSize: 11.5, color: _muted)),
+        const SizedBox(height: 10),
+        Text(ticket.problem, style: const TextStyle(fontSize: 12, height: 1.4)),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+              color: const Color(0xFFEAF8F3),
+              borderRadius: BorderRadius.circular(11)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('RECOMMENDED RESOLUTION',
+                style: TextStyle(
+                    color: _green, fontSize: 11, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(ticket.solution,
+                style: const TextStyle(fontSize: 11.5, height: 1.4)),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+              child: Text('Owner: ${ticket.owner}\nSLA: ${ticket.sla}',
+                  style: TextStyle(
+                      color: ticket.sla.startsWith('Overdue')
+                          ? SchoolBrand.primary
+                          : _muted,
+                      fontSize: 11.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w700))),
+          PopupMenuButton<String>(
+            tooltip: 'Case actions',
+            onSelected: (action) => ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('$action opened for ${ticket.id}.'))),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                  value: 'Parent conversation',
+                  child: Text('View conversation')),
+              PopupMenuItem(value: 'Call parent', child: Text('Call parent')),
+              PopupMenuItem(
+                  value: 'Secure response', child: Text('Send response')),
+              PopupMenuItem(
+                  value: 'Reassignment', child: Text('Reassign owner')),
+            ],
+          ),
+          FilledButton.icon(
+              onPressed: onResolve,
+              icon: const Icon(Icons.task_alt_rounded, size: 16),
+              label: const Text('Mark resolved')),
+        ]),
+      ]),
+    );
+  }
 }
 
 class _PageHero extends StatelessWidget {
@@ -3663,10 +5304,10 @@ class _PageHero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [_midnight, Color(0xFF344C82)]),
+              colors: [_midnight, Color(0xFF344C82)]))),
           borderRadius: BorderRadius.circular(23),
           boxShadow: const [
             BoxShadow(
@@ -3689,7 +5330,7 @@ class _PageHero extends StatelessWidget {
                 Text(eyebrow,
                     style: const TextStyle(
                         color: Color(0xFFBFCBE2),
-                        fontSize: 8.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w900,
                         letterSpacing: .8)),
                 const SizedBox(height: 4),
@@ -3701,9 +5342,7 @@ class _PageHero extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(subtitle,
                     style: const TextStyle(
-                        color: Color(0xFFD4DCEC),
-                        fontSize: 10.5,
-                        height: 1.35)),
+                        color: Color(0xFFD4DCEC), fontSize: 12, height: 1.35)),
               ])),
         ]),
       );
@@ -3721,7 +5360,7 @@ class _Pill extends StatelessWidget {
             borderRadius: BorderRadius.circular(20)),
         child: Text(text,
             style: TextStyle(
-                color: color, fontSize: 8.5, fontWeight: FontWeight.w900)),
+                color: color, fontSize: 11, fontWeight: FontWeight.w900)),
       );
 }
 
@@ -3749,11 +5388,11 @@ class _EmptyPanel extends StatelessWidget {
                   children: [
                 Text(title,
                     style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w900)),
+                        fontSize: 13.5, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
                 Text(message,
                     style: const TextStyle(
-                        fontSize: 9.5, height: 1.4, color: _muted)),
+                        fontSize: 11.5, height: 1.4, color: _muted)),
               ])),
         ]),
       );

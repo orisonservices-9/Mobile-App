@@ -1,4 +1,8 @@
+import 'package:intl/intl.dart';
+import '../look.dart';
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
+import '../widgets/session_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../models/teacher_models.dart';
@@ -6,9 +10,12 @@ import '../school_brand.dart';
 import '../state/auth_bloc.dart';
 import '../state/teacher_bloc.dart';
 import 'teacher_workflow_pages.dart';
+import 'teacher_management_pages.dart';
+import 'connected_workflows.dart';
+import '../widgets/app_preferences_section.dart';
 
 const _navy = Color(0xFF10203F);
-const _blue = SchoolBrand.teacherAccent;
+Color get _blue => SchoolBrand.teacherAccent;
 const _muted = Color(0xFF68758A);
 
 class TeacherHomeShell extends StatefulWidget {
@@ -51,7 +58,7 @@ class _TeacherHomeShellState extends State<TeacherHomeShell> {
                       onPressed: () => context
                           .read<TeacherBloc>()
                           .add(const TeacherLoaded('TCH-001')),
-                      child: const Text('Try again'),
+                      child: Text(tr('Try again')),
                     ),
                   ],
                 ),
@@ -86,7 +93,7 @@ class _TeacherHomeShellState extends State<TeacherHomeShell> {
                       Text(
                         'Teacher workspace',
                         style: TextStyle(
-                          fontSize: 9.5,
+                          fontSize: 11.5,
                           color: _muted,
                           fontWeight: FontWeight.w600,
                         ),
@@ -97,7 +104,7 @@ class _TeacherHomeShellState extends State<TeacherHomeShell> {
               ),
               actions: [
                 IconButton(
-                  tooltip: 'Staff notices',
+                  tooltip: tr('Staff notices'),
                   onPressed: () => _open(
                     context,
                     TeacherNoticesPage(notices: ready.data.notices),
@@ -110,7 +117,7 @@ class _TeacherHomeShellState extends State<TeacherHomeShell> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Settings',
+                  tooltip: tr('Settings'),
                   onPressed: () => _open(
                     context,
                     TeacherSettingsPage(profile: ready.data.profile),
@@ -120,30 +127,41 @@ class _TeacherHomeShellState extends State<TeacherHomeShell> {
                 const SizedBox(width: 4),
               ],
             ),
-            body: IndexedStack(index: index, children: pages),
+            body: RefreshIndicator(
+              onRefresh: () async {
+                final bloc = context.read<TeacherBloc>();
+                final auth = context.read<AuthBloc>().state;
+                final userId = auth is Authenticated ? auth.session.userId : '';
+                bloc.add(TeacherRefreshed(userId));
+                await bloc.stream.firstWhere((s) => s is TeacherReady).timeout(
+                    const Duration(seconds: 6),
+                    onTimeout: () => bloc.state);
+              },
+              child: IndexedStack(index: index, children: pages),
+            ),
             bottomNavigationBar: NavigationBar(
               selectedIndex: index,
               onDestinationSelected: (value) => setState(() => index = value),
-              destinations: const [
+              destinations: [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined),
                   selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Home',
+                  label: tr('Home'),
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.co_present_outlined),
                   selectedIcon: Icon(Icons.co_present_rounded),
-                  label: 'Classes',
+                  label: tr('Classes'),
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.task_alt_outlined),
                   selectedIcon: Icon(Icons.task_alt_rounded),
-                  label: 'Tasks',
+                  label: tr('Tasks'),
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.grid_view_outlined),
                   selectedIcon: Icon(Icons.grid_view_rounded),
-                  label: 'More',
+                  label: tr('More'),
                 ),
               ],
             ),
@@ -168,7 +186,9 @@ class TeacherDashboardPage extends StatelessWidget {
       children: [
         _TeacherHero(profile: data.profile, next: next),
         const SizedBox(height: 14),
-        Row(
+        // Same height for all three cards
+        IntrinsicHeight(child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: _MetricCard(
@@ -184,7 +204,7 @@ class TeacherDashboardPage extends StatelessWidget {
                 icon: Icons.fact_check_rounded,
                 color: const Color(0xFF00A878),
                 value: attendanceClass.attendanceMarked ? 'Done' : 'Pending',
-                label: 'First-period class',
+                label: 'Attendance',
               ),
             ),
             const SizedBox(width: 10),
@@ -197,7 +217,7 @@ class TeacherDashboardPage extends StatelessWidget {
               ),
             ),
           ],
-        ),
+        )),
         const SizedBox(height: 24),
         const _SectionTitle(
           title: 'Quick actions',
@@ -214,46 +234,52 @@ class TeacherDashboardPage extends StatelessWidget {
           children: [
             _QuickAction(
               icon: Icons.how_to_reg_rounded,
-              label: 'Attendance',
+              label: tr('Attendance'),
               color: const Color(0xFF00A878),
               onTap: () => _open(context, TeacherAttendancePage(data: data)),
             ),
             _QuickAction(
               icon: Icons.assignment_add,
-              label: 'Homework',
+              label: tr('Homework'),
               color: const Color(0xFF7A4CE0),
               onTap: () =>
                   _open(context, TeacherHomeworkWorkspacePage(data: data)),
             ),
             _QuickAction(
+              icon: Icons.rule_folder_rounded,
+              label: tr('Check homework'),
+              color: const Color(0xFF5267D9),
+              onTap: () => _open(context, const TeacherHomeworkReviewPage()),
+            ),
+            _QuickAction(
               icon: Icons.calendar_month_rounded,
-              label: 'Timetable',
+              label: tr('Timetable'),
               color: const Color(0xFFDF3E80),
               onTap: () =>
                   _open(context, DynamicTeacherTimetablePage(data: data)),
             ),
             _QuickAction(
               icon: Icons.insights_rounded,
-              label: 'Insights',
+              label: tr('Insights'),
               color: _blue,
               onTap: () =>
                   _open(context, AdvancedStudentInsightsPage(data: data)),
             ),
             _QuickAction(
               icon: Icons.menu_book_rounded,
-              label: 'Lesson plans',
+              label: tr('Lesson plans'),
               color: const Color(0xFF008B95),
               onTap: () => _open(context, const TeacherLessonPlansPage()),
             ),
             _QuickAction(
               icon: Icons.beach_access_rounded,
-              label: 'Apply leave',
+              label: tr('Apply leave'),
               color: const Color(0xFF607D3B),
               onTap: () => _open(context, const TeacherLeavePage()),
             ),
             _QuickAction(
               icon: Icons.campaign_rounded,
-              label: 'Staff notices',
+              label: tr('Staff notices'),
               color: SchoolBrand.primary,
               onTap: () =>
                   _open(context, TeacherNoticesPage(notices: data.notices)),
@@ -285,11 +311,11 @@ class _TeacherHero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [_navy, Color(0xFF18346B), Color(0xFF2459AF)],
-          ),
+          ))),
           borderRadius: BorderRadius.circular(26),
           boxShadow: const [
             BoxShadow(
@@ -308,11 +334,11 @@ class _TeacherHero extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'GOOD MORNING',
+                      Text(
+                        greetingText().toUpperCase(),
                         style: TextStyle(
                           color: Color(0xFFB9C9E7),
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.2,
                         ),
@@ -331,7 +357,7 @@ class _TeacherHero extends StatelessWidget {
                         '${profile.designation}  •  ${profile.classTeacherOf}',
                         style: const TextStyle(
                           color: Color(0xFFD6E0F2),
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                         ),
                       ),
                     ],
@@ -376,7 +402,7 @@ class _TeacherHero extends StatelessWidget {
                           'NEXT CLASS  •  STARTS IN 18 MIN',
                           style: TextStyle(
                             color: Color(0xFFBFD0ED),
-                            fontSize: 9,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -393,7 +419,7 @@ class _TeacherHero extends StatelessWidget {
                           '${next.startTime} – ${next.endTime}  •  ${next.room}',
                           style: const TextStyle(
                             color: Color(0xFFD2DCEF),
-                            fontSize: 10.5,
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -436,7 +462,7 @@ class _MetricCard extends StatelessWidget {
             Text(value,
                 style:
                     const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-            Text(label, style: const TextStyle(fontSize: 9.5, color: _muted)),
+            Text(label, style: const TextStyle(fontSize: 11.5, color: _muted)),
           ],
         ),
       );
@@ -476,7 +502,7 @@ class _QuickAction extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               style: const TextStyle(
-                fontSize: 10.5,
+                fontSize: 12,
                 height: 1.15,
                 fontWeight: FontWeight.w700,
               ),
@@ -503,7 +529,7 @@ class _SectionTitle extends StatelessWidget {
                         fontSize: 18, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 2),
                 Text(subtitle,
-                    style: const TextStyle(fontSize: 11, color: _muted)),
+                    style: const TextStyle(fontSize: 12.5, color: _muted)),
               ],
             ),
           ),
@@ -539,14 +565,14 @@ class _PeriodCard extends StatelessWidget {
                 Text('P${period.period}',
                     style: TextStyle(
                         color: active ? _blue : _muted,
-                        fontSize: 11,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w900)),
                 Text(
                     period.startTime
                         .replaceAll(' AM', '')
                         .replaceAll(' PM', ''),
                     style: const TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         color: _muted,
                         fontWeight: FontWeight.w600)),
               ],
@@ -563,10 +589,10 @@ class _PeriodCard extends StatelessWidget {
               children: [
                 Text('${period.classLabel} · ${period.subject}',
                     style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w800)),
+                        fontSize: 13.5, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 3),
                 Text('${period.room}  •  ${period.endTime}',
-                    style: const TextStyle(fontSize: 10.5, color: _muted)),
+                    style: const TextStyle(fontSize: 12, color: _muted)),
               ],
             ),
           ),
@@ -637,12 +663,12 @@ class _PriorityPanel extends StatelessWidget {
                       child: Text(task.title,
                           style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w600)),
                     ),
                     Text(task.dueLabel,
                         style: const TextStyle(
-                            color: Color(0xFFBCC8DE), fontSize: 9.5)),
+                            color: Color(0xFFBCC8DE), fontSize: 11.5)),
                   ],
                 ),
               )),
@@ -670,7 +696,7 @@ class _NoticePreview extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 backgroundColor: Color(0xFFFFE1D4),
                 child: Icon(Icons.campaign_rounded, color: SchoolBrand.primary),
               ),
@@ -681,12 +707,12 @@ class _NoticePreview extends StatelessWidget {
                   children: [
                     Text(notice.title,
                         style: const TextStyle(
-                            fontSize: 12.5, fontWeight: FontWeight.w900)),
+                            fontSize: 13.5, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 3),
                     Text(notice.body,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 10.5, color: _muted)),
+                        style: const TextStyle(fontSize: 12, color: _muted)),
                   ],
                 ),
               ),
@@ -753,7 +779,7 @@ class _ClassCard extends StatelessWidget {
                   color: const Color(0xFFEDF3FF),
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: const Icon(Icons.science_rounded, color: _blue),
+                child: Icon(Icons.science_rounded, color: _blue),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -764,7 +790,7 @@ class _ClassCard extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w900)),
                     Text('${item.subjects.join(' · ')}  •  ${item.room}',
-                        style: const TextStyle(fontSize: 11, color: _muted)),
+                        style: const TextStyle(fontSize: 12.5, color: _muted)),
                   ],
                 ),
               ),
@@ -779,7 +805,7 @@ class _ClassCard extends StatelessWidget {
             children: [
               Expanded(
                   child: _ClassMetric(
-                      value: '${item.studentCount}', label: 'Students')),
+                      value: '${item.studentCount}', label: tr('Students'))),
               Expanded(
                   child: _ClassMetric(
                       value: '${item.average.toStringAsFixed(1)}%',
@@ -791,7 +817,7 @@ class _ClassCard extends StatelessWidget {
                               ? 'Done'
                               : 'Open'
                           : 'View only',
-                      label: 'Attendance')),
+                      label: tr('Attendance'))),
             ],
           ),
           const SizedBox(height: 14),
@@ -806,7 +832,7 @@ class _ClassCard extends StatelessWidget {
                               data: data, initialClassId: item.id))
                       : null,
                   icon: const Icon(Icons.fact_check_outlined, size: 18),
-                  label: const Text('Attendance'),
+                  label: Text(tr('Attendance')),
                 ),
               ),
               const SizedBox(width: 8),
@@ -815,7 +841,7 @@ class _ClassCard extends StatelessWidget {
                   onPressed: () =>
                       _open(context, AdvancedStudentInsightsPage(data: data)),
                   icon: const Icon(Icons.groups_rounded, size: 18),
-                  label: const Text('Students'),
+                  label: Text(tr('Students')),
                 ),
               ),
             ],
@@ -838,7 +864,7 @@ class _ClassMetric extends StatelessWidget {
               style:
                   const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 9.5, color: _muted)),
+          Text(label, style: const TextStyle(fontSize: 11.5, color: _muted)),
         ],
       );
 }
@@ -876,15 +902,16 @@ class TeacherTasksPage extends StatelessWidget {
                 controlAffinity: ListTileControlAffinity.leading,
                 title: Text(task.title,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w800,
                       decoration:
                           task.completed ? TextDecoration.lineThrough : null,
                     )),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 5),
-                  child: Text('${task.category}  •  ${task.dueLabel}',
-                      style: const TextStyle(fontSize: 10.5, color: _muted)),
+                  child: Text(
+                      '${task.category}  •  ${task.dueLabel}\nAssigned by ${task.createdByRole}',
+                      style: const TextStyle(fontSize: 12, color: _muted)),
                 ),
                 secondary: _StatusPill(
                   text: task.priority,
@@ -907,59 +934,127 @@ class TeacherMorePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       _TeacherService(
+          Icons.event_busy_rounded,
+          tr('Student leave'),
+          tr('Approve parent leave requests'),
+          Color(0xFF0D9488),
+          TeacherStudentLeavePage()),
+      _TeacherService(
+          Icons.support_agent_rounded,
+          tr('Parent help desk'),
+          tr('Reply to parent tickets'),
+          Color(0xFF526177),
+          StaffHelpDeskInboxPage()),
+      _TeacherService(
+          Icons.verified_user_rounded,
+          tr('Pick-up check'),
+          tr('Verify who collects a child'),
+          const Color(0xFF059669),
+          GatePickupVerificationPage(verifierName: data.profile.name)),
+      _TeacherService(
+          Icons.fact_check_rounded,
+          tr('Gradebook'),
+          'Draft, moderation & publish',
+          const Color(0xFFE56B38),
+          TeacherGradebookPage(data: data)),
+      _TeacherService(
+          Icons.rule_folder_rounded,
+          tr('Homework review'),
+          'Submission & verification',
+          const Color(0xFF5267D9),
+          const TeacherHomeworkReviewPage()),
+      _TeacherService(
           Icons.assignment_add,
-          'Homework',
+          tr('Homework'),
           'Class, subject and attachments',
           const Color(0xFF7A4CE0),
           TeacherHomeworkWorkspacePage(data: data)),
       _TeacherService(
           Icons.insights_rounded,
-          'Student insights',
+          tr('Student insights'),
           'Progress and support signals',
           _blue,
           AdvancedStudentInsightsPage(data: data)),
       _TeacherService(
           Icons.calendar_month_rounded,
-          'My timetable',
+          tr('My timetable'),
           'Periods, rooms and timings',
           const Color(0xFFDF3E80),
           DynamicTeacherTimetablePage(data: data)),
       _TeacherService(
           Icons.campaign_rounded,
-          'Staff notices',
+          tr('Staff notices'),
           'Circulars and announcements',
           SchoolBrand.primary,
           TeacherNoticesPage(notices: data.notices)),
-      const _TeacherService(
+      _TeacherService(
           Icons.menu_book_rounded,
-          'Lesson plans',
+          tr('Lesson plans'),
           'Today, timeline and completion',
           Color(0xFF008B95),
           TeacherLessonPlansPage()),
-      const _TeacherService(Icons.beach_access_rounded, 'Staff leave',
+      _TeacherService(Icons.beach_access_rounded, tr('Staff leave'),
           'Apply and track approvals', Color(0xFF607D3B), TeacherLeavePage()),
-      const _TeacherService(
+      _TeacherService(
           Icons.chat_bubble_outline_rounded,
-          'Parent communication',
-          'Secure student conversations',
+          tr('Parent messages'),
+          'Inbox and messages to parents',
           Color(0xFF7A4CE0),
-          _TeacherInfoPage(
-              title: 'Parent communication',
-              icon: Icons.chat_bubble_outline_rounded,
-              headline: 'School-approved communication',
-              description:
-                  'Send class updates and respond to parent requests with a complete audit trail.')),
+          TeacherParentMessagesPage(
+              teacherName: data.profile.name,
+              students: [
+                for (final s in data.students) (s.id, s.name, s.roll)
+              ])),
+      _TeacherService(
+          Icons.psychology_alt_rounded,
+          tr('Interventions'),
+          'Support plans & outcomes',
+          SchoolBrand.primary,
+          TeacherInterventionsPage(data: data)),
+      _TeacherService(Icons.support_agent_rounded, tr('Help desk'),
+          'School and app support', Color(0xFF526177), TeacherHelpDeskPage()),
+      _TeacherService(
+          Icons.auto_stories_rounded,
+          tr('Classroom diary'),
+          'Shared with parents daily',
+          const Color(0xFF087E8B),
+          TeacherClassDiaryPage(teacherName: data.profile.name)),
       const _TeacherService(
-          Icons.support_agent_rounded,
-          'Help desk',
-          'School and app support',
-          Color(0xFF526177),
-          _TeacherInfoPage(
-              title: 'Help desk',
-              icon: Icons.support_agent_rounded,
-              headline: 'How can we help?',
-              description:
-                  'Raise a school request or report an app issue to the Orison support team.')),
+          Icons.volunteer_activism_rounded,
+          'Behaviour',
+          'Recognition & concerns',
+          Color(0xFFBA5B38),
+          TeacherOperationsHubPage(kind: 'Behaviour & discipline')),
+      const _TeacherService(
+          Icons.folder_copy_rounded,
+          'Resources',
+          'Approved teaching library',
+          Color(0xFF597A31),
+          TeacherOperationsHubPage(kind: 'Resource library')),
+      _TeacherService(
+          Icons.groups_2_rounded,
+          tr('PTM slots'),
+          'Publish slots, see bookings',
+          const Color(0xFF8A43C6),
+          TeacherPtmSlotsPage(teacherName: data.profile.name)),
+      const _TeacherService(
+          Icons.assignment_ind_rounded,
+          'School duties',
+          'Invigilation & substitutions',
+          Color(0xFF3157C8),
+          TeacherOperationsHubPage(kind: 'School duties')),
+      const _TeacherService(
+          Icons.workspace_premium_rounded,
+          'Development',
+          'Training & growth goals',
+          Color(0xFFE89718),
+          TeacherOperationsHubPage(kind: 'Professional development')),
+      const _TeacherService(
+          Icons.analytics_rounded,
+          'My analytics',
+          'Supportive work insights',
+          Color(0xFF00A878),
+          TeacherOperationsHubPage(kind: 'Teacher analytics')),
     ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
@@ -991,10 +1086,10 @@ class TeacherMorePage extends StatelessWidget {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           leading: const Icon(Icons.settings_rounded),
-          title: const Text('App & account settings',
+          title: Text(tr('App & account settings'),
               style: TextStyle(fontWeight: FontWeight.w800)),
           subtitle: const Text('Profile, security and notifications',
-              style: TextStyle(color: Color(0xFFBCC8DE), fontSize: 11)),
+              style: TextStyle(color: Color(0xFFBCC8DE), fontSize: 12.5)),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () =>
               _open(context, TeacherSettingsPage(profile: data.profile)),
@@ -1046,7 +1141,7 @@ class _ServiceTile extends StatelessWidget {
                       fontSize: 13, fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
               Text(item.subtitle,
-                  style: const TextStyle(fontSize: 9.5, color: _muted)),
+                  style: const TextStyle(fontSize: 11.5, color: _muted)),
             ],
           ),
         ),
@@ -1114,7 +1209,7 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
   @override
   Widget build(BuildContext context) {
     final present = statuses.values.where((value) => value == 'Present').length;
-    final absent = statuses.values.where((value) => value == 'Absent').length;
+    final absent = statuses.values.where((value) => value != 'Present').length;
     final assignedClass =
         widget.data.classes.firstWhere((item) => item.id == classId);
     final filteredStudents = widget.data.students.where((student) {
@@ -1128,100 +1223,60 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
         children: [
-          _PageIntro(
-              eyebrow: 'LIVE CLASS REGISTER',
-              title: assignedClass.label,
-              subtitle:
-                  '${assignedClass.subject} · First-period attendance responsibility',
-              icon: Icons.how_to_reg_rounded),
-          const SizedBox(height: 15),
-          InkWell(
-            onTap: _selectDate,
-            borderRadius: BorderRadius.circular(17),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(17),
-                border: Border.all(color: const Color(0xFFE1E5EC)),
-              ),
-              child: Row(children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: _blue.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(Icons.calendar_month_rounded, color: _blue),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Attendance date',
-                          style: TextStyle(fontSize: 10, color: _muted)),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$_dateLabel · ${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w900),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.edit_calendar_rounded, color: _blue),
-              ]),
+          // Compact header: class, date and counts in one card so the student list starts high on screen
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE1E5EC)),
             ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(assignedClass.label,
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 2),
+                    Text('${assignedClass.subject} · First period',
+                        style: const TextStyle(fontSize: 12.5, color: _muted)),
+                  ]),
+                ),
+                TextButton.icon(
+                  onPressed: _selectDate,
+                  icon: const Icon(Icons.edit_calendar_rounded, size: 18),
+                  label: Text(
+                      '$_dateLabel · ${DateFormat('d MMM').format(selectedDate)}',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                _CountPill(label: 'Present', value: present, color: const Color(0xFF00A878)),
+                const SizedBox(width: 8),
+                _CountPill(label: 'Absent / other', value: absent, color: SchoolBrand.primary),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Mark all present',
+                  onPressed: () => _markAll('Present'),
+                  icon: const Icon(Icons.done_all_rounded, color: Color(0xFF00A878)),
+                ),
+                IconButton(
+                  tooltip: 'Mark all absent',
+                  onPressed: () => _markAll('Absent'),
+                  icon: Icon(Icons.person_off_rounded, color: SchoolBrand.primary),
+                ),
+              ]),
+              const SizedBox(height: 4),
+              Text(
+                assignedClass.attendanceMarked
+                    ? 'Submitted · locked after 10:30 AM · corrections need Academic Coordinator approval'
+                    : 'Parents are notified of absence and late status after you submit.',
+                style: const TextStyle(fontSize: 11.5, color: _muted, height: 1.35),
+              ),
+            ]),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                  child: _AttendanceSummary(
-                      label: 'Present',
-                      value: present,
-                      color: const Color(0xFF00A878))),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: _AttendanceSummary(
-                      label: 'Absent',
-                      value: absent,
-                      color: SchoolBrand.primary)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Text('Bulk update',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 9),
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => _markAll('Present'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF00A878),
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                icon: const Icon(Icons.done_all_rounded, size: 19),
-                label: const Text('All present'),
-              ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _markAll('Absent'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: SchoolBrand.primary,
-                  side: const BorderSide(color: SchoolBrand.primary),
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                icon: const Icon(Icons.person_off_rounded, size: 19),
-                label: const Text('All absent'),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 17),
           TextField(
             controller: search,
             onChanged: (value) => setState(() => query = value),
@@ -1246,8 +1301,12 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
             ),
             Text('${filteredStudents.length} students',
-                style: const TextStyle(fontSize: 10.5, color: _muted)),
+                style: const TextStyle(fontSize: 12, color: _muted)),
           ]),
+          const SizedBox(height: 4),
+          const Text(
+              'Tap a student to mark absent. Tap the status for Late, Half Day or Leave.',
+              style: TextStyle(fontSize: 13.5, color: _muted)),
           const SizedBox(height: 9),
           if (filteredStudents.isEmpty)
             const Padding(
@@ -1272,33 +1331,14 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
           },
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
           icon: const Icon(Icons.cloud_done_rounded),
-          label: Text('Save ${_dateLabel.toLowerCase()} attendance'),
+          label: Text(
+              'Submit · $present present · $absent exception${absent == 1 ? '' : 's'}'),
         ),
       ),
     );
   }
 }
 
-class _AttendanceSummary extends StatelessWidget {
-  const _AttendanceSummary(
-      {required this.label, required this.value, required this.color});
-  final String label;
-  final int value;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-            color: color.withValues(alpha: .09),
-            borderRadius: BorderRadius.circular(15)),
-        child: Column(children: [
-          Text('$value',
-              style: TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.w900, color: color)),
-          Text(label, style: const TextStyle(fontSize: 9.5, color: _muted)),
-        ]),
-      );
-}
 
 class _AttendanceStudent extends StatelessWidget {
   const _AttendanceStudent(
@@ -1307,52 +1347,96 @@ class _AttendanceStudent extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
 
+  static Color colorFor(String status) => switch (status) {
+        'Present' => const Color(0xFF00A878),
+        'Absent' => const Color(0xFFDC2626),
+        'Late' || 'Half Day' => const Color(0xFFD97706),
+        _ => _blue,
+      };
+
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 9),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-            color: Colors.white,
+  Widget build(BuildContext context) {
+    final color = colorFor(value);
+    final present = value == 'Present';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Semantics(
+        button: true,
+        label:
+            '${student.name}, roll ${student.roll}, $value. Tap to toggle present or absent.',
+        child: Material(
+          color: present ? Colors.white : color.withValues(alpha: .06),
+          borderRadius: BorderRadius.circular(17),
+          child: InkWell(
             borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: const Color(0xFFE5E9F0))),
-        child: Row(children: [
-          CircleAvatar(
-              backgroundColor: const Color(0xFFEDF3FF),
-              child: Text(student.name.substring(0, 1),
-                  style: const TextStyle(
-                      color: _blue, fontWeight: FontWeight.w900))),
-          const SizedBox(width: 10),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(student.name,
-                    style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w800)),
-                Text('Roll ${student.roll}',
-                    style: const TextStyle(fontSize: 10, color: _muted)),
-              ])),
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                textStyle: WidgetStatePropertyAll(
-                    TextStyle(fontSize: 10, fontWeight: FontWeight.w800))),
-            segments: const [
-              ButtonSegment(
-                  value: 'Present',
-                  icon: Icon(Icons.check_rounded, size: 15),
-                  label: Text('Present')),
-              ButtonSegment(
-                  value: 'Absent',
-                  icon: Icon(Icons.close_rounded, size: 15),
-                  label: Text('Absent')),
-            ],
-            selected: {value},
-            onSelectionChanged: (selected) => onChanged(selected.first),
+            // One tap toggles Present <-> Absent; other statuses via the chip menu.
+            onTap: () => onChanged(present ? 'Absent' : 'Present'),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(
+                      color: present
+                          ? const Color(0xFFE5E9F0)
+                          : color.withValues(alpha: .45))),
+              child: Row(children: [
+                CircleAvatar(
+                    backgroundColor: color.withValues(alpha: .12),
+                    child: present
+                        ? Text(student.name.substring(0, 1),
+                            style: TextStyle(
+                                color: color, fontWeight: FontWeight.w900))
+                        : Icon(Icons.close_rounded, color: color)),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(student.name,
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w800)),
+                      Text('Roll ${student.roll}',
+                          style:
+                              const TextStyle(fontSize: 13.5, color: _muted)),
+                    ])),
+                PopupMenuButton<String>(
+                  tooltip: 'More attendance options',
+                  initialValue: value,
+                  onSelected: onChanged,
+                  itemBuilder: (_) => kAttendanceStatuses
+                      .map((status) => PopupMenuItem(
+                          value: status,
+                          child: Row(children: [
+                            Icon(Icons.circle,
+                                size: 10, color: colorFor(status)),
+                            const SizedBox(width: 10),
+                            Text(status, style: const TextStyle(fontSize: 15)),
+                          ])))
+                      .toList(),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 40),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                        color: color.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(30)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(value,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: color)),
+                      Icon(Icons.expand_more_rounded, size: 18, color: color),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
           ),
-        ]),
-      );
+        ),
+      ),
+    );
+  }
 }
 
 class AssignHomeworkPage extends StatefulWidget {
@@ -1378,7 +1462,7 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Assign homework')),
+        appBar: AppBar(title: Text(tr('Assign homework'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -1421,9 +1505,9 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                   side: const BorderSide(color: Color(0xFFE1E1E5))),
-              leading: const Icon(Icons.event_rounded, color: _blue),
+              leading: Icon(Icons.event_rounded, color: _blue),
               title: const Text('Submission due',
-                  style: TextStyle(fontSize: 11, color: _muted)),
+                  style: TextStyle(fontSize: 12.5, color: _muted)),
               subtitle: Text('${dueDate.day}/${dueDate.month}/${dueDate.year}',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
               trailing: const Icon(Icons.edit_calendar_rounded),
@@ -1482,7 +1566,7 @@ class _TeacherMarksPageState extends State<TeacherMarksPage> {
             const _PageIntro(
                 eyebrow: 'ASSESSMENT WORKSPACE',
                 title: 'Unit Test III',
-                subtitle: 'Grade 11 · Section B · Physics · Maximum 100',
+                subtitle: 'Class 11 · Section B · Physics · Maximum 100',
                 icon: Icons.score_rounded),
             const SizedBox(height: 16),
             ...widget.data.students.map((student) => Container(
@@ -1497,14 +1581,14 @@ class _TeacherMarksPageState extends State<TeacherMarksPage> {
                         backgroundColor: const Color(0xFFFFF0E8),
                         child: Text(student.roll,
                             style: const TextStyle(
-                                fontSize: 10,
+                                fontSize: 12,
                                 color: Color(0xFFE66A2C),
                                 fontWeight: FontWeight.w900))),
                     const SizedBox(width: 10),
                     Expanded(
                         child: Text(student.name,
                             style: const TextStyle(
-                                fontSize: 12.5, fontWeight: FontWeight.w800))),
+                                fontSize: 13.5, fontWeight: FontWeight.w800))),
                     SizedBox(
                         width: 72,
                         child: TextFormField(
@@ -1536,7 +1620,7 @@ class TeacherTimetablePage extends StatelessWidget {
   final TeacherSnapshot data;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('My timetable')),
+        appBar: AppBar(title: Text(tr('My timetable'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -1557,14 +1641,14 @@ class StudentInsightsPage extends StatelessWidget {
   final List<TeacherStudent> students;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Student insights')),
+        appBar: AppBar(title: Text(tr('Student insights'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             const _PageIntro(
                 eyebrow: 'SMART CLASS SIGNALS',
                 title: 'Progress & support',
-                subtitle: 'Grade 11 · Section B · AI-assisted overview',
+                subtitle: 'Class 11 · Section B · AI-assisted overview',
                 icon: Icons.insights_rounded),
             const SizedBox(height: 16),
             ...students.map((student) {
@@ -1598,7 +1682,7 @@ class StudentInsightsPage extends StatelessWidget {
                                   fontSize: 13, fontWeight: FontWeight.w900)),
                           Text('Roll ${student.roll}',
                               style:
-                                  const TextStyle(fontSize: 10, color: _muted)),
+                                  const TextStyle(fontSize: 12, color: _muted)),
                         ])),
                     _StatusPill(text: student.status, color: color),
                   ]),
@@ -1612,7 +1696,7 @@ class StudentInsightsPage extends StatelessWidget {
                     const SizedBox(width: 9),
                     Expanded(
                         child: _InsightValue(
-                            label: 'Attendance',
+                            label: tr('Attendance'),
                             value: '${student.attendance.toStringAsFixed(1)}%',
                             color: student.attendance < 75
                                 ? SchoolBrand.primary
@@ -1620,14 +1704,14 @@ class StudentInsightsPage extends StatelessWidget {
                   ]),
                   if (needsSupport) ...[
                     const SizedBox(height: 11),
-                    const Row(children: [
+                    Row(children: [
                       Icon(Icons.auto_awesome_rounded,
                           size: 16, color: SchoolBrand.primary),
                       SizedBox(width: 7),
                       Expanded(
                           child: Text(
                               'Support suggested: concepts, attendance and parent follow-up.',
-                              style: TextStyle(fontSize: 10.5, color: _muted)))
+                              style: TextStyle(fontSize: 12, color: _muted)))
                     ]),
                   ],
                 ]),
@@ -1651,7 +1735,7 @@ class _InsightValue extends StatelessWidget {
             color: color.withValues(alpha: .07),
             borderRadius: BorderRadius.circular(13)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(fontSize: 9.5, color: _muted)),
+          Text(label, style: const TextStyle(fontSize: 11.5, color: _muted)),
           const SizedBox(height: 2),
           Text(value,
               style: TextStyle(
@@ -1665,7 +1749,7 @@ class TeacherNoticesPage extends StatelessWidget {
   final List<TeacherNotice> notices;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Staff notices')),
+        appBar: AppBar(title: Text(tr('Staff notices'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -1701,13 +1785,14 @@ class TeacherNoticesPage extends StatelessWidget {
                                 const SizedBox(height: 5),
                                 Text(notice.body,
                                     style: const TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 12.5,
                                         height: 1.4,
                                         color: _muted)),
                                 const SizedBox(height: 8),
-                                Text(notice.timeLabel,
+                                Text(
+                                    '${notice.issuerRole} · ${notice.timeLabel}${notice.attachmentName == null ? '' : ' · Attachment'}',
                                     style: const TextStyle(
-                                        fontSize: 9.5, color: _muted)),
+                                        fontSize: 11.5, color: _muted)),
                               ])),
                         ]),
                   ),
@@ -1722,7 +1807,7 @@ class TeacherSettingsPage extends StatelessWidget {
   final TeacherProfile profile;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Settings')),
+        appBar: AppBar(title: Text(tr('Settings'))),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -1730,7 +1815,7 @@ class TeacherSettingsPage extends StatelessWidget {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                   gradient:
-                      const LinearGradient(colors: [_navy, Color(0xFF244F9C)]),
+                      AppLook.gradient(AppLook.gradient(LinearGradient(colors: [_navy, Color(0xFF244F9C)]))),
                   borderRadius: BorderRadius.circular(22)),
               child: Row(children: [
                 const CircleAvatar(
@@ -1750,23 +1835,16 @@ class TeacherSettingsPage extends StatelessWidget {
                               fontWeight: FontWeight.w900)),
                       Text('${profile.employeeId} · ${profile.department}',
                           style: const TextStyle(
-                              color: Color(0xFFCBD8ED), fontSize: 10.5)),
+                              color: Color(0xFFCBD8ED), fontSize: 12)),
                     ])),
               ]),
             ),
             const SizedBox(height: 16),
+            const AppPreferencesSection(),
             const _SettingTile(
                 icon: Icons.person_outline_rounded,
                 title: 'My profile',
                 subtitle: 'Personal and employment information'),
-            const _SettingTile(
-                icon: Icons.notifications_outlined,
-                title: 'Notifications',
-                subtitle: 'Classes, tasks and school alerts'),
-            const _SettingTile(
-                icon: Icons.language_rounded,
-                title: 'Language',
-                subtitle: 'English'),
             const _SettingTile(
                 icon: Icons.lock_outline_rounded,
                 title: 'Privacy & security',
@@ -1777,15 +1855,17 @@ class TeacherSettingsPage extends StatelessWidget {
                 subtitle: 'App support and school contact'),
             const SizedBox(height: 16),
             OutlinedButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                context.read<AuthBloc>().add(SignedOut());
+              onPressed: () async {
+                if (!await confirmLogout(context) || !context.mounted) return;
+                final auth = context.read<AuthBloc>();
+                closeAllPages(context);
+                auth.add(SignedOut());
               },
               style: OutlinedButton.styleFrom(
                   foregroundColor: SchoolBrand.primary,
                   minimumSize: const Size.fromHeight(52)),
               icon: const Icon(Icons.logout_rounded),
-              label: const Text('Log out securely'),
+              label: Text(tr('Log out securely')),
             ),
           ],
         ),
@@ -1805,34 +1885,10 @@ class _SettingTile extends StatelessWidget {
           leading: Icon(icon, color: _blue),
           title: Text(title,
               style:
-                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
           subtitle: Text(subtitle,
-              style: const TextStyle(fontSize: 10, color: _muted)),
+              style: const TextStyle(fontSize: 12, color: _muted)),
           trailing: const Icon(Icons.chevron_right_rounded),
-        ),
-      );
-}
-
-class _TeacherInfoPage extends StatelessWidget {
-  const _TeacherInfoPage(
-      {required this.title,
-      required this.icon,
-      required this.headline,
-      required this.description});
-  final String title;
-  final IconData icon;
-  final String headline;
-  final String description;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(title)),
-        body: Padding(
-          padding: const EdgeInsets.all(16),
-          child: _PageIntro(
-              eyebrow: 'TEACHER WORKSPACE',
-              title: headline,
-              subtitle: description,
-              icon: icon),
         ),
       );
 }
@@ -1851,10 +1907,10 @@ class _PageIntro extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [_navy, Color(0xFF244F9C)]),
+              colors: [_navy, Color(0xFF244F9C)]))),
           borderRadius: BorderRadius.circular(22),
           boxShadow: const [
             BoxShadow(
@@ -1877,7 +1933,7 @@ class _PageIntro extends StatelessWidget {
                 Text(eyebrow,
                     style: const TextStyle(
                         color: Color(0xFFB8C9E6),
-                        fontSize: 9,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w900,
                         letterSpacing: .9)),
                 const SizedBox(height: 4),
@@ -1889,9 +1945,7 @@ class _PageIntro extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(subtitle,
                     style: const TextStyle(
-                        color: Color(0xFFD1DBEC),
-                        fontSize: 10.5,
-                        height: 1.35)),
+                        color: Color(0xFFD1DBEC), fontSize: 12, height: 1.35)),
               ])),
         ]),
       );
@@ -1909,10 +1963,28 @@ class _StatusPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(20)),
         child: Text(text,
             style: TextStyle(
-                color: color, fontSize: 8.5, fontWeight: FontWeight.w900)),
+                color: color, fontSize: 11, fontWeight: FontWeight.w900)),
       );
 }
 
 void _open(BuildContext context, Widget page) {
   Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+}
+
+
+/// Small count chip used in the attendance header.
+class _CountPill extends StatelessWidget {
+  const _CountPill({required this.label, required this.value, required this.color});
+  final String label;
+  final int value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+            color: color.withValues(alpha: .1), borderRadius: BorderRadius.circular(999)),
+        child: Text('$value $label',
+            style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w800)),
+      );
 }

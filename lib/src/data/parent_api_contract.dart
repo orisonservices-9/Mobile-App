@@ -23,8 +23,6 @@ abstract final class ParentApiPaths {
       '/api/parent/students/$studentId/timetable';
   static String fees(String studentId) =>
       '/api/parent/students/$studentId/fees';
-  static String paymentProof(String feeId) =>
-      '/api/parent/fees/$feeId/payment-proof';
   static String leave(String studentId) =>
       '/api/parent/students/$studentId/leave';
   static String hallTickets(String studentId) =>
@@ -37,7 +35,39 @@ abstract final class ParentApiPaths {
       '/api/parent/students/$studentId/notices/$noticeId/read';
   static String helpRequests(String studentId) =>
       '/api/parent/students/$studentId/help-requests';
+  static String actionCenter(String studentId) =>
+      '/api/parent/students/$studentId/action-center';
+  static String calendar(String studentId) =>
+      '/api/parent/students/$studentId/calendar';
+  static String consents(String studentId) =>
+      '/api/parent/students/$studentId/consents';
+  static String consentDecision(String studentId, String consentId) =>
+      '/api/parent/students/$studentId/consents/$consentId/decision';
+  static String pickupPeople(String studentId) =>
+      '/api/parent/students/$studentId/authorized-pickup';
+  static String conversations(String studentId) =>
+      '/api/parent/students/$studentId/conversations';
+  static String notificationPreferences(String studentId) =>
+      '/api/parent/students/$studentId/notification-preferences';
+  static String createPaymentOrder(String feeId) =>
+      '/api/parent/fees/$feeId/razorpay-order';
+  static String verifyPayment(String orderId) =>
+      '/api/parent/payments/orders/$orderId/verify';
   static String upload(String category) => '/api/parent/uploads/$category';
+
+  // ---- Connected flows (see orison-erp-main/docs/API_SPEC_connected_flows.md)
+  static String homeworkEvidence(String studentId, String homeworkId) =>
+      '/api/parent/students/$studentId/homework/$homeworkId/evidence';
+  static String conversationReply(String studentId, String conversationId) =>
+      '/api/parent/students/$studentId/conversations/$conversationId/reply';
+  static String paymentProofs(String studentId) =>
+      '/api/parent/students/$studentId/payment-proofs';
+  static String certificateRequests(String studentId) =>
+      '/api/parent/students/$studentId/certificate-requests';
+  static String outpasses(String studentId) =>
+      '/api/parent/students/$studentId/outpasses';
+  static String surveyAnswers(String studentId, String surveyId) =>
+      '/api/parent/students/$studentId/surveys/$surveyId/answers';
 }
 
 /// External services that must be configured before replacing the demo repository.
@@ -48,5 +78,9 @@ abstract final class ParentApiReleaseGate {
     'secure attachment storage',
     'push notification provider',
     'bus GPS/map provider',
+    'payment gateway and signed webhooks',
+    'ERP child-scoped data adapter',
+    'encrypted audit-log storage',
+    'biometric-backed secure token storage',
   ];
 }

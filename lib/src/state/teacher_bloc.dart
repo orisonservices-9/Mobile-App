@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/orison_repository.dart';
+import '../services/offline_service.dart';
 import '../models/teacher_models.dart';
 
 sealed class TeacherEvent extends Equatable {
@@ -13,6 +14,15 @@ sealed class TeacherEvent extends Equatable {
 
 class TeacherLoaded extends TeacherEvent {
   const TeacherLoaded(this.teacherId);
+  final String teacherId;
+
+  @override
+  List<Object?> get props => [teacherId];
+}
+
+/// Pull-to-refresh: reload data without replacing the screen with a spinner.
+class TeacherRefreshed extends TeacherEvent {
+  const TeacherRefreshed(this.teacherId);
   final String teacherId;
 
   @override
@@ -123,6 +133,21 @@ class TeacherBloc extends Bloc<TeacherEvent, TeacherState> {
       }
     });
 
+    on<TeacherRefreshed>((event, emit) async {
+      final current = state;
+      try {
+        final data = await repository.loadTeacherHome(event.teacherId);
+        emit(current is TeacherReady
+            ? current.copyWith(data: data)
+            : TeacherReady(data));
+      } catch (_) {
+        if (current is TeacherReady) {
+          emit(current.copyWith(
+              message: 'Could not refresh. Check your connection.'));
+        }
+      }
+    });
+
     on<TeacherAttendanceSubmitted>((event, emit) async {
       final current = state;
       if (current is! TeacherReady) return;
@@ -132,6 +157,21 @@ class TeacherBloc extends Bloc<TeacherEvent, TeacherState> {
         emit(current.copyWith(
           message:
               'Only the teacher assigned to this class’s first period can mark attendance.',
+        ));
+        return;
+      }
+      if (OfflineService.isOffline) {
+        await OfflineService.instance
+            .queueAttendance(event.classId, event.date, event.statuses);
+        emit(current.copyWith(
+          data: current.data.copyWith(
+            classes: current.data.classes
+                .map((item) => item.id == event.classId
+                    ? item.copyWith(attendanceMarked: true)
+                    : item)
+                .toList(),
+          ),
+          message: 'Saved offline. It will be sent when you are back online.',
         ));
         return;
       }

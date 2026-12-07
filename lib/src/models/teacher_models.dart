@@ -1,5 +1,16 @@
 import 'package:equatable/equatable.dart';
 
+/// Attendance statuses shared by the teacher app, the ERP web and the backend.
+const kAttendanceStatuses = <String>[
+  'Present',
+  'Absent',
+  'Late',
+  'Half Day',
+  'On Leave',
+  'Medical Leave',
+  'School Activity',
+];
+
 class TeacherProfile extends Equatable {
   const TeacherProfile({
     required this.id,
@@ -95,6 +106,8 @@ class TeacherPeriod extends Equatable {
     required this.status,
     required this.weekday,
     required this.classId,
+    this.updatedByRole = 'Timetable Coordinator',
+    this.updatedAt = 'ERP synchronized',
   });
 
   final String id;
@@ -107,6 +120,8 @@ class TeacherPeriod extends Equatable {
   final String status;
   final int weekday;
   final String classId;
+  final String updatedByRole;
+  final String updatedAt;
 
   @override
   List<Object?> get props => [
@@ -120,6 +135,8 @@ class TeacherPeriod extends Equatable {
         status,
         weekday,
         classId,
+        updatedByRole,
+        updatedAt,
       ];
 }
 
@@ -132,6 +149,7 @@ class TeacherTask extends Equatable {
     required this.dueLabel,
     required this.priority,
     this.completed = false,
+    this.createdByRole = 'Academic Coordinator',
   });
 
   final String id;
@@ -141,6 +159,7 @@ class TeacherTask extends Equatable {
   final String dueLabel;
   final String priority;
   final bool completed;
+  final String createdByRole;
 
   TeacherTask copyWith({bool? completed}) => TeacherTask(
         id: id,
@@ -150,6 +169,7 @@ class TeacherTask extends Equatable {
         dueLabel: dueLabel,
         priority: priority,
         completed: completed ?? this.completed,
+        createdByRole: createdByRole,
       );
 
   @override
@@ -161,6 +181,7 @@ class TeacherTask extends Equatable {
         dueLabel,
         priority,
         completed,
+        createdByRole,
       ];
 }
 
@@ -172,6 +193,8 @@ class TeacherNotice extends Equatable {
     required this.timeLabel,
     required this.priority,
     this.unread = true,
+    this.issuerRole = 'School Administration',
+    this.attachmentName,
   });
 
   final String id;
@@ -180,9 +203,20 @@ class TeacherNotice extends Equatable {
   final String timeLabel;
   final String priority;
   final bool unread;
+  final String issuerRole;
+  final String? attachmentName;
 
   @override
-  List<Object?> get props => [id, title, body, timeLabel, priority, unread];
+  List<Object?> get props => [
+        id,
+        title,
+        body,
+        timeLabel,
+        priority,
+        unread,
+        issuerRole,
+        attachmentName
+      ];
 }
 
 class TeacherStudent extends Equatable {
@@ -193,6 +227,7 @@ class TeacherStudent extends Equatable {
     required this.performance,
     required this.attendance,
     required this.status,
+    this.assignedByRole = 'Academic Coordinator',
     required this.classId,
     required this.subjectScores,
   });
@@ -203,6 +238,7 @@ class TeacherStudent extends Equatable {
   final double performance;
   final double attendance;
   final String status;
+  final String assignedByRole;
   final String classId;
   final Map<String, double> subjectScores;
 
@@ -231,6 +267,7 @@ class TeacherLessonPlan extends Equatable {
     required this.endDate,
     required this.periodLabel,
     required this.status,
+    this.assignedByRole = 'Academic coordinator',
   });
 
   final String id;
@@ -243,6 +280,7 @@ class TeacherLessonPlan extends Equatable {
   final DateTime endDate;
   final String periodLabel;
   final String status;
+  final String assignedByRole;
 
   TeacherLessonPlan copyWith({String? status}) => TeacherLessonPlan(
         id: id,
@@ -255,6 +293,7 @@ class TeacherLessonPlan extends Equatable {
         endDate: endDate,
         periodLabel: periodLabel,
         status: status ?? this.status,
+        assignedByRole: assignedByRole,
       );
 
   @override
@@ -269,6 +308,7 @@ class TeacherLessonPlan extends Equatable {
         endDate,
         periodLabel,
         status,
+        assignedByRole,
       ];
 }
 
@@ -281,6 +321,8 @@ class TeacherLeaveRequest extends Equatable {
     required this.reason,
     required this.status,
     this.attachmentName,
+    this.handoverNotes = '',
+    this.approverRemarks = '',
   });
 
   final String id;
@@ -290,12 +332,23 @@ class TeacherLeaveRequest extends Equatable {
   final String reason;
   final String status;
   final String? attachmentName;
+  final String handoverNotes;
+  final String approverRemarks;
 
   int get days => to.difference(from).inDays + 1;
 
   @override
-  List<Object?> get props =>
-      [id, type, from, to, reason, status, attachmentName];
+  List<Object?> get props => [
+        id,
+        type,
+        from,
+        to,
+        reason,
+        status,
+        attachmentName,
+        handoverNotes,
+        approverRemarks
+      ];
 }
 
 class TeacherSnapshot extends Equatable {

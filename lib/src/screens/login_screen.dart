@@ -1,4 +1,7 @@
+import 'package:flutter/services.dart';
+import '../look.dart';
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../school_brand.dart';
@@ -30,7 +33,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+      // Light clock and battery icons on the dark sign-in background
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
         body: Stack(
           children: [
             const Positioned.fill(child: _LoginBackground()),
@@ -62,8 +68,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const Text(
-                                  'Welcome back',
+                                Text(
+                                  tr('Welcome back'),
                                   style: TextStyle(
                                     fontSize: 24,
                                     fontWeight: FontWeight.w900,
@@ -86,8 +92,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                     AutofillHints.telephoneNumber
                                   ],
                                   maxLength: 10,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Registered mobile number',
+                                  decoration: InputDecoration(
+                                    labelText: tr('Registered mobile number'),
                                     prefixIcon:
                                         Icon(Icons.phone_iphone_rounded),
                                     counterText: '',
@@ -99,8 +105,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   keyboardType: TextInputType.number,
                                   maxLength: 4,
                                   obscureText: true,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Secure 4-digit OTP',
+                                  decoration: InputDecoration(
+                                    labelText: tr('Secure 4-digit OTP'),
                                     prefixIcon:
                                         Icon(Icons.lock_outline_rounded),
                                     counterText: '',
@@ -111,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     padding: const EdgeInsets.only(top: 12),
                                     child: Text(
                                       state.message,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: SchoolBrand.primary,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -161,7 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       child: Text(
                                         'No role selection needed. The school directory securely identifies parent, teacher or leadership access.',
                                         style: TextStyle(
-                                          fontSize: 11.5,
+                                          fontSize: 12.5,
                                           height: 1.35,
                                           color: Color(0xFF68758A),
                                         ),
@@ -183,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
-      );
+      ));
 }
 
 class _LoginBackground extends StatelessWidget {
@@ -191,12 +197,12 @@ class _LoginBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
+        decoration: BoxDecoration(
+          gradient: AppLook.gradient(AppLook.gradient(LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF0D1934), Color(0xFF17244A), Color(0xFF7A101B)],
-          ),
+            colors: [Color(0xFF0D1934), Color(0xFF17244A), Color(0xFF3730A3)],
+          ))),
         ),
         child: Stack(
           children: [
@@ -280,7 +286,7 @@ class _DemoAccess extends StatelessWidget {
               'PREVIEW ACCESS  •  OTP 1234',
               style: TextStyle(
                 color: Color(0xFFCFD7E8),
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1,
               ),
@@ -360,7 +366,7 @@ class _DemoButton extends StatelessWidget {
                         number,
                         style: const TextStyle(
                           color: Color(0xFFC9D1E1),
-                          fontSize: 9.5,
+                          fontSize: 11.5,
                         ),
                       ),
                     ],

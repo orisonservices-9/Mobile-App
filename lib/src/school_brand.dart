@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'look.dart';
 
 abstract final class SchoolBrand {
   static const schoolName = 'Orison International School';
   static const appName = 'Orison School';
   static const shortName = 'ORISON';
   static const campus = 'Main Campus';
-  static const primary = Color(0xFFC4141B);
-  static const teacherAccent = Color(0xFF3157C8);
+  /// Follows the chosen look (Settings › Look); classic is Orison indigo.
+  static Color get primary => AppLook.primary;
+  static Color get teacherAccent => AppLook.isClassic ? const Color(0xFF6366F1) : AppLook.primary;
 
   // Set this to a bundled school-logo asset for each white-label release.
   static const String? logoAsset = null;

@@ -1,7 +1,9 @@
+import 'package:flutter/material.dart' show DateUtils;
 import '../models/models.dart';
 import '../models/app_session.dart';
 import '../models/teacher_models.dart';
 import '../models/leadership_models.dart';
+import '../models/connected_models.dart';
 
 abstract class OrisonRepository {
   Future<AppSession?> authenticateWithOtp(String mobile, String otp);
@@ -37,11 +39,16 @@ abstract class OrisonRepository {
     String? attachmentName,
   });
   Future<void> initiateFeePayment(String feeId);
-  Future<bool> submitFeePaymentProof({
+  Future<Map<String, Object>> createRazorpayOrder({
     required String feeId,
     required double amount,
-    required String transactionId,
-    required String proofName,
+  });
+  Future<bool> verifyRazorpayPayment({
+    required String feeId,
+    required double amount,
+    required String paymentId,
+    required String orderId,
+    required String signature,
   });
   Future<bool> updateHomeworkStatus({
     required String studentId,
@@ -61,9 +68,115 @@ abstract class OrisonRepository {
     String? studentName,
     String? mobile,
   });
+  Future<ParentConsent> decideParentConsent(String consentId, String decision);
+  Future<AuthorizedPickupPerson> addAuthorizedPickup(
+      {required String studentId,
+      required String name,
+      required String relation,
+      required DateTime validUntil});
+  Future<ParentConversation> sendParentMessage(
+      {required String studentId,
+      required String department,
+      required String subject,
+      required String message});
+
+  // ---- Cross-role workflows: one role creates, another acts ----
+  Future<List<LeaveRequest>> loadStudentLeaveRequests();
+  Future<LeaveRequest> decideStudentLeave(String leaveId, String decision);
+  Future<List<HelpRequest>> loadHelpDeskInbox();
+  Future<HelpRequest> replyToHelpRequest(String requestId, String reply);
+  Future<List<AuthorizedPickupPerson>> loadAuthorizedPickups();
+  Future<GateLog> verifyPickup(
+      {required String personId,
+      required String outcome,
+      required String verifiedBy});
+  Future<List<GateLog>> loadGateLogs();
+  Future<List<DiaryEntry>> loadClassDiary();
+  Future<DiaryEntry> postClassDiary(
+      {required String subject,
+      required String text,
+      required String postedBy});
+  Future<List<PtmSlot>> loadPtmSlots();
+  Future<PtmSlot> createPtmSlot(
+      {required DateTime start,
+      required String teacherName,
+      required String subject});
+  Future<PtmSlot> bookPtmSlot(
+      {required String slotId,
+      required String parentName,
+      required String studentName});
+
+  // ---- Homework: parent proof → teacher check → parent sees the verdict
+  Future<bool> submitHomeworkEvidence(
+      {required String studentId,
+      required String homeworkId,
+      required String fileName});
+  Future<List<ReviewableHomework>> loadReviewableHomework();
+  Future<List<HomeworkReviewRow>> loadHomeworkRegister(String homeworkId);
+  Future<HomeworkReviewRow> reviewHomework(
+      {required String homeworkId,
+      required String studentId,
+      required String status,
+      String feedback = ''});
+
+  // ---- Parent ↔ school conversations (both directions)
+  Future<List<ParentConversation>> loadParentConversations();
+  Future<ParentConversation> replyToParentConversation(String conversationId,
+      {required String text, required bool fromSchool, required String by});
+  Future<ParentConversation> sendSchoolMessageToParent(
+      {required String studentId,
+      required String studentName,
+      required String subject,
+      required String message,
+      required String by});
+  Future<ParentConversation> closeParentConversation(String conversationId);
+
+  // ---- Offline fee payment proof → fee office review
+  Future<PaymentProof> submitPaymentProof(
+      {required String studentId,
+      required String studentName,
+      required String feeTitle,
+      required double amount,
+      required String mode,
+      required String reference,
+      required DateTime paidOn,
+      required String fileName});
+  Future<List<PaymentProof>> loadPaymentProofs();
 }
 
 class DemoOrisonRepository implements OrisonRepository {
+  final List<ParentConsent> _parentConsents = [
+    ParentConsent(
+        id: 'CONS-TRIP-28',
+        title: 'Science museum visit',
+        detail: 'Trip on 28 August · Transport and lunch included',
+        ownerRole: 'Class Teacher',
+        dueDate: DateTime(2026, 8, 24)),
+    ParentConsent(
+        id: 'CONS-PHOTO-01',
+        title: 'Annual-day photography',
+        detail:
+            'Permission to include the student in official event photographs',
+        ownerRole: 'School Administration',
+        dueDate: DateTime(2026, 8, 30)),
+  ];
+  final List<AuthorizedPickupPerson> _pickupPeople = [
+    AuthorizedPickupPerson(
+        id: 'PICK-01',
+        name: 'Lakshmi Reddy',
+        relation: 'Mother · Primary guardian',
+        status: 'Verified',
+        validUntil: DateTime(2027, 3, 31),
+        addedBy: 'Parent'),
+    AuthorizedPickupPerson(
+        id: 'PICK-02',
+        name: 'Ravi Reddy',
+        relation: 'Father · Secondary guardian',
+        status: 'Verified',
+        validUntil: DateTime(2027, 3, 31),
+        addedBy: 'Parent'),
+  ];
+  final List<ParentConversation> _parentConversations = [];
   final Map<String, bool> _homeworkStatuses = {
     'hw-math-72': false,
     'hw-science-heart': false,
@@ -71,6 +184,81 @@ class DemoOrisonRepository implements OrisonRepository {
     'hw-social-map': false,
   };
   final Set<String> _readNoticeIds = {'notice-holiday'};
+
+  // Homework checking, shared by parent and teacher workspaces.
+  final Map<String, List<String>> _homeworkEvidence = {};
+  final Map<String, DateTime> _homeworkDoneAt = {};
+  // homeworkId → studentId → (status, feedback)
+  final Map<String, Map<String, (String, String)>> _homeworkReviews = {};
+  final List<ReviewableHomework> _reviewableHomework = [
+    ReviewableHomework(
+      id: 'hw-math-72',
+      classId: 'class-11-b-physics',
+      classLabel: 'Class 11 · Section B',
+      subject: 'Mathematics',
+      title: 'Complete exercise 7.2',
+      dueDate: DateTime.now().add(const Duration(days: 1)),
+    ),
+    ReviewableHomework(
+      id: 'hw-science-heart',
+      classId: 'class-11-b-physics',
+      classLabel: 'Class 11 · Section B',
+      subject: 'Science',
+      title: 'Label the human heart diagram',
+      dueDate: DateTime.now().add(const Duration(days: 2)),
+    ),
+  ];
+  final List<PaymentProof> _paymentProofs = [];
+
+  // Live, in-memory records shared by every role in the demo so that an action in
+  // one workspace (teacher, director) shows up in another (parent).
+  static const _parentChildId = 'EP-2024-0812';
+  static const _parentChildName = 'Vihaan Reddy';
+  static const _classLabel = 'Class 11 · Section B';
+  final List<Notice> _liveNotices = [];
+  final Map<String, String> _helpReplies = {};
+  final List<GateLog> _gateLogs = [];
+  final List<DiaryEntry> _diary = [
+    DiaryEntry(
+      id: 'DIARY-1',
+      classLabel: _classLabel,
+      subject: 'Physics',
+      text:
+          'Completed Laws of Motion. Revise numericals 1–10 from the textbook for Friday\'s class test.',
+      postedBy: 'Dr. Anita Rao',
+      postedAt: DateTime.now().subtract(const Duration(days: 1)),
+    ),
+  ];
+  final List<PtmSlot> _ptmSlots = [
+    for (var i = 0; i < 6; i++)
+      PtmSlot(
+        id: 'PTM-$i',
+        teacherName: 'Dr. Anita Rao',
+        subject: 'Physics · Class teacher',
+        start: DateTime(DateTime.now().year, DateTime.now().month,
+                DateTime.now().day, 9, 0)
+            .add(Duration(days: 3, minutes: 15 * i)),
+      ),
+  ];
+
+  void _pushParentNotice(String title, String body,
+      {String category = 'General',
+      String priority = 'Normal',
+      String issuer = 'School Office'}) {
+    _liveNotices.insert(
+        0,
+        Notice(
+          id: 'live-${DateTime.now().microsecondsSinceEpoch}',
+          title: title,
+          body: body,
+          time: DateTime.now(),
+          category: category,
+          priority: priority,
+          issuer: issuer,
+          unread: true,
+        ));
+  }
+
   final List<LeaveRequest> _leaveRequests = [
     LeaveRequest(
       id: 'leave-2026-03',
@@ -112,8 +300,8 @@ class DemoOrisonRepository implements OrisonRepository {
       createdAt: DateTime(2026, 8, 17, 18, 30),
       priority: 'Normal',
       preferredTime: '4:00 PM – 6:00 PM',
-      parentName: 'Anita Thorne',
-      studentName: 'Marcus Thorne',
+      parentName: 'Anita Reddy',
+      studentName: 'Vihaan Reddy',
       mobile: '9876543210',
     ),
     HelpRequest(
@@ -125,22 +313,22 @@ class DemoOrisonRepository implements OrisonRepository {
       createdAt: DateTime(2026, 8, 10, 11, 15),
       priority: 'Normal',
       attachmentName: 'receipt-error.png',
-      parentName: 'Anita Thorne',
-      studentName: 'Marcus Thorne',
+      parentName: 'Anita Reddy',
+      studentName: 'Vihaan Reddy',
       mobile: '9876543210',
       preferredTime: '12:00 PM – 3:00 PM',
     ),
   ];
 
   ParentProfile _profile = const ParentProfile(
-    name: 'Anita Thorne',
+    name: 'Anita Reddy',
     mobile: '9876543210',
     email: 'anita@example.com',
     address: '12 Lake View Road, Hyderabad',
     relationship: 'Mother',
     occupation: 'Architect',
     alternateMobile: '9123456780',
-    emergencyName: 'David Thorne',
+    emergencyName: 'David Reddy',
     emergencyMobile: '9988776655',
     preferredLanguage: 'English',
     pushNotifications: true,
@@ -159,7 +347,7 @@ class DemoOrisonRepository implements OrisonRepository {
     if (number == '9876543210') {
       return const AppSession(
         userId: 'PAR-DEMO',
-        name: 'Anita Thorne',
+        name: 'Anita Reddy',
         mobile: '9876543210',
         role: AppUserRole.parent,
       );
@@ -202,14 +390,64 @@ class DemoOrisonRepository implements OrisonRepository {
       staffAttendance: 94.6,
       collectedToday: 286500,
       outstandingFees: 703000,
-      admissionConversion: 68.4,
+      outstandingFeeStudents: [
+        OutstandingFeeStudent(
+            admissionNumber: 'ORI-1042',
+            studentName: 'Aarav Mehta',
+            className: 'Class 10-A',
+            feeCategory: 'Tuition Fee',
+            outstandingAmount: 18500),
+        OutstandingFeeStudent(
+            admissionNumber: 'ORI-1042',
+            studentName: 'Aarav Mehta',
+            className: 'Class 10-A',
+            feeCategory: 'Transport Fee',
+            outstandingAmount: 6200),
+        OutstandingFeeStudent(
+            admissionNumber: 'ORI-1178',
+            studentName: 'Diya Sharma',
+            className: 'Class 10-A',
+            feeCategory: 'Annual Fee',
+            outstandingAmount: 12000),
+        OutstandingFeeStudent(
+            admissionNumber: 'ORI-1321',
+            studentName: 'Kabir Malhotra',
+            className: 'Class 10-C',
+            feeCategory: 'Tuition Fee',
+            outstandingAmount: 24500),
+        OutstandingFeeStudent(
+            admissionNumber: 'ORI-1394',
+            studentName: 'Sara Thomas',
+            className: 'Class 10-C',
+            feeCategory: 'Activities Fee',
+            outstandingAmount: 4800),
+        OutstandingFeeStudent(
+            admissionNumber: 'ORI-1588',
+            studentName: 'Ananya Rao',
+            className: 'Class 8-B',
+            feeCategory: 'Tuition Fee',
+            outstandingAmount: 16000),
+        OutstandingFeeStudent(
+            admissionNumber: 'ORI-1664',
+            studentName: 'Rohan Gupta',
+            className: 'Class 8-B',
+            feeCategory: 'Transport Fee',
+            outstandingAmount: 7200),
+        OutstandingFeeStudent(
+            admissionNumber: 'ORI-1772',
+            studentName: 'Mira Joseph',
+            className: 'Class 6-A',
+            feeCategory: 'Annual Fee',
+            outstandingAmount: 10500),
+      ],
+      admissionConversion: 69.2,
       academicRiskStudents: 24,
       transportOnTime: 91.7,
       pendingApprovals: 6,
       alerts: [
         LeadershipAlert(
           id: 'ALERT-ACA-01',
-          title: 'Grade 10-C needs academic intervention',
+          title: 'Class 10-C needs academic intervention',
           detail: '12 students are below the support threshold in Science.',
           domain: 'Academics',
           severity: 'High',
@@ -260,7 +498,7 @@ class DemoOrisonRepository implements OrisonRepository {
         LeadershipApproval(
           id: 'APR-001',
           type: 'Fee structure',
-          title: 'Grade 11 tuition fee revision',
+          title: 'Class 11 tuition fee revision',
           subtitle: 'Locked fee structure · Academic year 2026–27',
           submittedBy: 'Accounts Office · Meera Shah',
           timeLabel: '42 min ago',
@@ -298,7 +536,7 @@ class DemoOrisonRepository implements OrisonRepository {
           id: 'APR-003',
           type: 'Fee concession',
           title: 'Sibling concession request',
-          subtitle: 'Grade 8-A and Grade 5-B',
+          subtitle: 'Class 8-A and Class 5-B',
           submittedBy: 'Accounts Office',
           timeLabel: '2 hours ago',
           status: 'Pending',
@@ -341,7 +579,7 @@ class DemoOrisonRepository implements OrisonRepository {
           risk: 'High',
           reason: 'Medical recovery advised by treating hospital.',
           impact:
-              'Impacts Grade 9–12 coordination; deputy assigned temporarily',
+              'Impacts Class 9–12 coordination; deputy assigned temporarily',
           currentValue: 'Leave balance: 11 days',
           proposedValue: '8 days paid medical leave',
           policyTrigger: 'Leadership staff leave longer than 5 days',
@@ -351,13 +589,13 @@ class DemoOrisonRepository implements OrisonRepository {
         LeadershipApproval(
           id: 'APR-006',
           type: 'Admission exception',
-          title: 'Grade 6 capacity override',
+          title: 'Class 6 capacity override',
           subtitle: 'Sibling admission · class currently at approved capacity',
           submittedBy: 'Admissions Head',
           timeLabel: 'Yesterday',
           status: 'Pending',
           risk: 'Medium',
-          reason: 'Sibling already studies in Grade 9 at the same campus.',
+          reason: 'Sibling already studies in Class 9 at the same campus.',
           impact: 'Section B strength changes from 40 to 41',
           currentValue: '40 / 40 seats occupied',
           proposedValue: 'Approve one additional seat',
@@ -365,10 +603,44 @@ class DemoOrisonRepository implements OrisonRepository {
           dueLabel: 'Offer expires tomorrow',
           attachmentCount: 1,
         ),
+        LeadershipApproval(
+          id: 'APR-007',
+          type: 'Student promotion',
+          title: 'Promote Class 10 to Class 11',
+          subtitle: '186 students · 4 held back for review',
+          submittedBy: 'ERP Administrator · Arun Kumar',
+          timeLabel: 'Today',
+          status: 'Pending',
+          risk: 'High',
+          reason: 'Board results are published and the promotion list is verified by class teachers.',
+          impact: '186 student records move to 2027–28 sections',
+          currentValue: 'Class 10 · Sections A–E',
+          proposedValue: 'Class 11 · Sections A–E',
+          policyTrigger: 'Bulk promotion · Director approval',
+          dueLabel: 'Review this week',
+          attachmentCount: 1,
+        ),
+        LeadershipApproval(
+          id: 'APR-008',
+          type: 'Student deletion',
+          title: 'Remove duplicate student record',
+          subtitle: 'Admission no. ORI-2026-0441 entered twice',
+          submittedBy: 'Front Office · Kavya Nair',
+          timeLabel: 'Today',
+          status: 'Pending',
+          risk: 'Medium',
+          reason: 'The same child was admitted twice from two enquiry forms.',
+          impact: 'Fee and attendance stay on the kept record',
+          currentValue: '2 records for one child',
+          proposedValue: 'Delete ORI-2026-0441-B',
+          policyTrigger: 'Student record deletion · Director approval',
+          dueLabel: 'Due tomorrow',
+          attachmentCount: 0,
+        ),
       ],
       academics: [
         AcademicClassInsight(
-          className: 'Grade 12',
+          className: 'Class 12',
           passPercentage: 96.4,
           average: 84.2,
           supportStudents: 4,
@@ -377,7 +649,7 @@ class DemoOrisonRepository implements OrisonRepository {
           trend: 3.8,
         ),
         AcademicClassInsight(
-          className: 'Grade 11',
+          className: 'Class 11',
           passPercentage: 91.7,
           average: 79.8,
           supportStudents: 8,
@@ -386,7 +658,7 @@ class DemoOrisonRepository implements OrisonRepository {
           trend: 1.2,
         ),
         AcademicClassInsight(
-          className: 'Grade 10',
+          className: 'Class 10',
           passPercentage: 86.1,
           average: 74.6,
           supportStudents: 12,
@@ -444,7 +716,7 @@ class DemoOrisonRepository implements OrisonRepository {
       studentPerformance: [
         LeadershipStudentPerformance(
           name: 'Aarav Sharma',
-          className: 'Grade 12-A',
+          className: 'Class 12-A',
           average: 94.6,
           change: 5.8,
           strongestSubject: 'Computer Science',
@@ -454,7 +726,7 @@ class DemoOrisonRepository implements OrisonRepository {
         ),
         LeadershipStudentPerformance(
           name: 'Diya Reddy',
-          className: 'Grade 11-B',
+          className: 'Class 11-B',
           average: 88.4,
           change: 9.2,
           strongestSubject: 'Mathematics',
@@ -464,7 +736,7 @@ class DemoOrisonRepository implements OrisonRepository {
         ),
         LeadershipStudentPerformance(
           name: 'Kabir Malhotra',
-          className: 'Grade 10-C',
+          className: 'Class 10-C',
           average: 61.7,
           change: -8.4,
           strongestSubject: 'Social Studies',
@@ -474,7 +746,7 @@ class DemoOrisonRepository implements OrisonRepository {
         ),
         LeadershipStudentPerformance(
           name: 'Sara Thomas',
-          className: 'Grade 10-C',
+          className: 'Class 10-C',
           average: 67.9,
           change: -4.1,
           strongestSubject: 'English',
@@ -515,18 +787,27 @@ class DemoOrisonRepository implements OrisonRepository {
           time: '10:30 AM',
           location: 'Conference Hall',
           category: 'Meeting',
+          updatedByName: 'Dr. Priya Menon',
+          updatedByRole: 'Principal',
+          updatedAt: 'Today, 08:10 AM',
         ),
         LeadershipCalendarEvent(
           title: 'Parent representatives meeting',
           time: '12:15 PM',
           location: 'Principal Office',
           category: 'Parents',
+          updatedByName: 'Neha Kapoor',
+          updatedByRole: 'Parent Relations Manager',
+          updatedAt: 'Today, 08:24 AM',
         ),
         LeadershipCalendarEvent(
           title: 'New faculty interviews',
           time: '03:00 PM',
           location: 'Board Room',
           category: 'HR',
+          updatedByName: 'Rahul Verma',
+          updatedByRole: 'HR Manager',
+          updatedAt: 'Today, 09:05 AM',
         ),
       ],
       admissionFunnel: {
@@ -594,7 +875,17 @@ class DemoOrisonRepository implements OrisonRepository {
   Future<bool> publishLeadershipAnnouncement(
       String title, String audience) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
-    return title.trim().isNotEmpty && audience.isNotEmpty;
+    final saved = title.trim().isNotEmpty && audience.isNotEmpty;
+    final lower = audience.toLowerCase();
+    if (saved &&
+        (lower.contains('parent') ||
+            lower.contains('all') ||
+            lower.contains('school'))) {
+      _pushParentNotice(
+          title.trim(), 'Announcement from the school leadership team.',
+          category: 'Announcement', issuer: 'Director');
+    }
+    return saved;
   }
 
   @override
@@ -613,12 +904,12 @@ class DemoOrisonRepository implements OrisonRepository {
         designation: 'Senior Physics Teacher',
         department: 'Science Department',
         employeeId: 'ORI-T-001',
-        classTeacherOf: 'Grade 11 · Section B',
+        classTeacherOf: 'Class 11 · Section B',
       ),
       classes: const [
         TeacherClass(
           id: 'class-11-b-physics',
-          className: 'Grade 11',
+          className: 'Class 11',
           section: 'Section B',
           subjects: ['Physics', 'Mathematics'],
           studentCount: 32,
@@ -629,7 +920,7 @@ class DemoOrisonRepository implements OrisonRepository {
         ),
         TeacherClass(
           id: 'class-12-a-physics',
-          className: 'Grade 12',
+          className: 'Class 12',
           section: 'Section A',
           subjects: ['Physics'],
           studentCount: 29,
@@ -640,7 +931,7 @@ class DemoOrisonRepository implements OrisonRepository {
         ),
         TeacherClass(
           id: 'class-10-c-science',
-          className: 'Grade 10',
+          className: 'Class 10',
           section: 'Section C',
           subjects: ['Science', 'Environmental Studies'],
           studentCount: 34,
@@ -654,7 +945,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-1',
           period: 1,
-          classLabel: 'Grade 11 · Section B',
+          classLabel: 'Class 11 · Section B',
           subject: 'Physics',
           startTime: '08:40 AM',
           endTime: '09:25 AM',
@@ -666,7 +957,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-2',
           period: 3,
-          classLabel: 'Grade 12 · Section A',
+          classLabel: 'Class 12 · Section A',
           subject: 'Physics',
           startTime: '10:30 AM',
           endTime: '11:15 AM',
@@ -678,7 +969,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-3',
           period: 5,
-          classLabel: 'Grade 10 · Section C',
+          classLabel: 'Class 10 · Section C',
           subject: 'Science',
           startTime: '12:20 PM',
           endTime: '01:05 PM',
@@ -690,7 +981,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-4',
           period: 7,
-          classLabel: 'Grade 11 · Section B',
+          classLabel: 'Class 11 · Section B',
           subject: 'Physics practical',
           startTime: '02:00 PM',
           endTime: '02:45 PM',
@@ -702,7 +993,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-mon-1',
           period: 1,
-          classLabel: 'Grade 10 · Section C',
+          classLabel: 'Class 10 · Section C',
           subject: 'Environmental Studies',
           startTime: '08:40 AM',
           endTime: '09:25 AM',
@@ -714,7 +1005,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-mon-2',
           period: 4,
-          classLabel: 'Grade 11 · Section B',
+          classLabel: 'Class 11 · Section B',
           subject: 'Mathematics',
           startTime: '11:15 AM',
           endTime: '12:00 PM',
@@ -726,7 +1017,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-tue-1',
           period: 2,
-          classLabel: 'Grade 12 · Section A',
+          classLabel: 'Class 12 · Section A',
           subject: 'Physics',
           startTime: '09:25 AM',
           endTime: '10:10 AM',
@@ -738,7 +1029,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-thu-1',
           period: 3,
-          classLabel: 'Grade 11 · Section B',
+          classLabel: 'Class 11 · Section B',
           subject: 'Physics',
           startTime: '10:30 AM',
           endTime: '11:15 AM',
@@ -750,7 +1041,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-thu-2',
           period: 6,
-          classLabel: 'Grade 10 · Section C',
+          classLabel: 'Class 10 · Section C',
           subject: 'Science',
           startTime: '01:15 PM',
           endTime: '02:00 PM',
@@ -762,7 +1053,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherPeriod(
           id: 'period-fri-1',
           period: 2,
-          classLabel: 'Grade 11 · Section B',
+          classLabel: 'Class 11 · Section B',
           subject: 'Mathematics',
           startTime: '09:25 AM',
           endTime: '10:10 AM',
@@ -775,7 +1066,7 @@ class DemoOrisonRepository implements OrisonRepository {
       tasks: const [
         TeacherTask(
           id: 'task-attendance-12a',
-          title: 'Mark Grade 11-B attendance',
+          title: 'Mark Class 11-B attendance',
           subtitle: '32 students · First-period responsibility',
           category: 'Attendance',
           dueLabel: 'Before 11:30 AM',
@@ -784,7 +1075,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherTask(
           id: 'task-plan-11b',
           title: 'Complete today’s lesson plan',
-          subtitle: 'Grade 11-B · Laws of Motion',
+          subtitle: 'Class 11-B · Laws of Motion',
           category: 'Lesson plan',
           dueLabel: 'After Period 1',
           priority: 'High',
@@ -800,7 +1091,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherTask(
           id: 'task-lesson-plan',
           title: 'Upload optics lesson plan',
-          subtitle: 'Grade 12-A · Chapter 9',
+          subtitle: 'Class 12-A · Chapter 9',
           category: 'Lesson plan',
           dueLabel: 'Due tomorrow',
           priority: 'Normal',
@@ -825,7 +1116,7 @@ class DemoOrisonRepository implements OrisonRepository {
       students: const [
         TeacherStudent(
           id: 'EP-2024-0812',
-          name: 'Marcus Thorne',
+          name: 'Vihaan Reddy',
           roll: '042',
           performance: 91.0,
           attendance: 91.3,
@@ -918,7 +1209,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherLessonPlan(
           id: 'LP-101',
           classId: 'class-11-b-physics',
-          classLabel: 'Grade 11 · Section B',
+          classLabel: 'Class 11 · Section B',
           subject: 'Physics',
           lesson: 'Laws of Motion · Applications',
           objective: 'Apply Newton’s laws to real-world force diagrams.',
@@ -930,7 +1221,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherLessonPlan(
           id: 'LP-102',
           classId: 'class-12-a-physics',
-          classLabel: 'Grade 12 · Section A',
+          classLabel: 'Class 12 · Section A',
           subject: 'Physics',
           lesson: 'Ray Optics · Lens formula',
           objective: 'Derive the lens formula and solve numerical problems.',
@@ -942,7 +1233,7 @@ class DemoOrisonRepository implements OrisonRepository {
         TeacherLessonPlan(
           id: 'LP-103',
           classId: 'class-10-c-science',
-          classLabel: 'Grade 10 · Section C',
+          classLabel: 'Class 10 · Section C',
           subject: 'Science',
           lesson: 'Human eye and colourful world',
           objective: 'Explain accommodation, defects and corrections.',
@@ -975,12 +1266,24 @@ class DemoOrisonRepository implements OrisonRepository {
     final today = DateTime.now();
     final selected = DateTime(date.year, date.month, date.day);
     final current = DateTime(today.year, today.month, today.day);
-    final validStatuses = statuses.values
-        .every((status) => status == 'Present' || status == 'Absent');
-    return classId == 'class-11-b-physics' &&
+    final validStatuses =
+        statuses.values.every((status) => kAttendanceStatuses.contains(status));
+    final saved = classId == 'class-11-b-physics' &&
         !selected.isAfter(current) &&
         statuses.isNotEmpty &&
         validStatuses;
+    final childStatus = statuses[_parentChildId];
+    if (saved && childStatus != null && childStatus != 'Present') {
+      _pushParentNotice(
+        'Attendance: $_parentChildName marked $childStatus',
+        '$_parentChildName was marked "$childStatus" in $_classLabel on ${selected.day}/${selected.month}/${selected.year}. '
+            'If this is unexpected, please contact the class teacher or apply for leave in the app.',
+        category: 'Attendance',
+        priority: childStatus == 'Absent' ? 'Urgent' : 'Normal',
+        issuer: 'Class Teacher',
+      );
+    }
+    return saved;
   }
 
   @override
@@ -993,7 +1296,30 @@ class DemoOrisonRepository implements OrisonRepository {
     required List<String> attachmentNames,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 550));
-    return classId.isNotEmpty && subject.isNotEmpty && title.trim().isNotEmpty;
+    final saved =
+        classId.isNotEmpty && subject.isNotEmpty && title.trim().isNotEmpty;
+    if (saved) {
+      _reviewableHomework.insert(
+          0,
+          ReviewableHomework(
+            id: 'hw-${DateTime.now().millisecondsSinceEpoch}',
+            classId: classId,
+            classLabel: _classLabelFor(classId),
+            subject: subject,
+            title: title.trim(),
+            dueDate: dueDate,
+          ));
+    }
+    if (saved && classId == 'class-11-b-physics') {
+      _pushParentNotice(
+        'New $subject homework: ${title.trim()}',
+        '${instructions.trim().isEmpty ? 'Check the Homework section for details.' : instructions.trim()} '
+            'Due ${dueDate.day}/${dueDate.month}/${dueDate.year}.',
+        category: 'Academic',
+        issuer: '$subject Teacher',
+      );
+    }
+    return saved;
   }
 
   @override
@@ -1015,14 +1341,14 @@ class DemoOrisonRepository implements OrisonRepository {
       students: const [
         Student(
             id: 'EP-2024-0812',
-            name: 'Marcus Thorne',
-            className: 'Grade 11 · Section B',
+            name: 'Vihaan Reddy',
+            className: 'Class 11 · Section B',
             roll: '042',
             balance: 11450),
         Student(
             id: 'EP-2024-0790',
-            name: 'Benjamin Thorne',
-            className: 'Grade 10 · Section A',
+            name: 'Kiran Reddy',
+            className: 'Class 10 · Section A',
             roll: '012',
             balance: 0),
       ],
@@ -1094,7 +1420,7 @@ class DemoOrisonRepository implements OrisonRepository {
           academicYear: '2026–27',
         ),
       ],
-      homework: [
+      homework: _withHomeworkReviews([
         Homework(
           id: 'hw-math-72',
           subject: 'Mathematics',
@@ -1125,7 +1451,7 @@ class DemoOrisonRepository implements OrisonRepository {
               'Write a 150-word summary and list five new vocabulary words with meanings.',
           assignedDate: DateTime.now().subtract(const Duration(days: 3)),
           dueDate: DateTime.now().subtract(const Duration(days: 1)),
-          teacher: 'Ms. Wilson',
+          teacher: 'Ms. Fernandes',
           completed: _homeworkStatuses['hw-english-ch6']!,
           statusUpdatedAt: DateTime.now().subtract(const Duration(hours: 8)),
         ),
@@ -1140,15 +1466,17 @@ class DemoOrisonRepository implements OrisonRepository {
           teacher: 'Ms. Khan',
           completed: _homeworkStatuses['hw-social-map']!,
         ),
-      ],
+      ]),
       leaveRequests: List<LeaveRequest>.unmodifiable(_leaveRequests),
       helpRequests: List<HelpRequest>.unmodifiable(_helpRequests),
       notices: [
+        for (final notice in _liveNotices)
+          notice.copyWith(unread: !_readNoticeIds.contains(notice.id)),
         Notice(
           id: 'notice-ptm',
           title: 'Parent–Teacher Meeting this Saturday',
           body:
-              'The Parent–Teacher Meeting for Grade 11 is scheduled this Saturday from 9:00 AM to 12:30 PM. Parents may meet all subject teachers in the Senior Wing. Please carry the student diary and arrive ten minutes before your selected slot.',
+              'The Parent–Teacher Meeting for Class 11 is scheduled this Saturday from 9:00 AM to 12:30 PM. Parents may meet all subject teachers in the Senior Wing. Please carry the student diary and arrive ten minutes before your selected slot.',
           time: DateTime.now().subtract(const Duration(hours: 2)),
           category: 'Events',
           priority: 'Urgent',
@@ -1172,7 +1500,7 @@ class DemoOrisonRepository implements OrisonRepository {
           id: 'notice-bus',
           title: 'Route 12 morning timing updated',
           body:
-              'Due to road maintenance near Jubilee Hills, Route 12 will begin ten minutes earlier tomorrow. Marcus’s revised pickup time at Central Park Stop is 7:08 AM. Live tracking will be available in the Transport section.',
+              'Due to road maintenance near Jubilee Hills, Route 12 will begin ten minutes earlier tomorrow. Vihaan’s revised pickup time at Central Park Stop is 7:08 AM. Live tracking will be available in the Transport section.',
           time: DateTime.now().subtract(const Duration(days: 2)),
           category: 'Transport',
           priority: 'Important',
@@ -1216,6 +1544,40 @@ class DemoOrisonRepository implements OrisonRepository {
         ),
       ],
       profile: _profile,
+      consents: List<ParentConsent>.unmodifiable(_parentConsents),
+      pickupPeople: List<AuthorizedPickupPerson>.unmodifiable(_pickupPeople),
+      conversations:
+          List<ParentConversation>.unmodifiable(_parentConversations),
+      calendarItems: [
+        ParentCalendarItem(
+            id: 'CAL-FEE',
+            date: DateTime(DateTime.now().year, DateTime.now().month, 5),
+            title: 'Term fee due date',
+            type: 'Fee deadline',
+            ownerRole: 'Accounts Office',
+            updatedAt: DateTime.now().subtract(const Duration(days: 2))),
+        ParentCalendarItem(
+            id: 'CAL-PTM',
+            date: DateTime(DateTime.now().year, DateTime.now().month, 12),
+            title: 'Parent–teacher meeting',
+            type: 'PTM',
+            ownerRole: 'Academic Coordinator',
+            updatedAt: DateTime.now().subtract(const Duration(days: 1))),
+        ParentCalendarItem(
+            id: 'CAL-EXAM',
+            date: DateTime(DateTime.now().year, DateTime.now().month, 18),
+            title: 'Science assessment',
+            type: 'Exam',
+            ownerRole: 'Examination Cell',
+            updatedAt: DateTime.now().subtract(const Duration(hours: 8))),
+        ParentCalendarItem(
+            id: 'CAL-EVENT',
+            date: DateTime(DateTime.now().year, DateTime.now().month, 25),
+            title: 'School foundation day',
+            type: 'Event',
+            ownerRole: 'School Administration',
+            updatedAt: DateTime.now().subtract(const Duration(hours: 3))),
+      ],
     );
   }
 
@@ -1255,17 +1617,33 @@ class DemoOrisonRepository implements OrisonRepository {
       Future<void>.delayed(const Duration(milliseconds: 500));
 
   @override
-  Future<bool> submitFeePaymentProof({
+  Future<Map<String, Object>> createRazorpayOrder({
     required String feeId,
     required double amount,
-    required String transactionId,
-    required String proofName,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    return {
+      'key_id': const String.fromEnvironment('RAZORPAY_KEY_ID'),
+      'order_id': 'order_${DateTime.now().millisecondsSinceEpoch}',
+      'amount': (amount * 100).round(),
+      'currency': 'INR',
+    };
+  }
+
+  @override
+  Future<bool> verifyRazorpayPayment({
+    required String feeId,
+    required double amount,
+    required String paymentId,
+    required String orderId,
+    required String signature,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 700));
     return feeId.isNotEmpty &&
         amount > 0 &&
-        transactionId.trim().length >= 8 &&
-        proofName.isNotEmpty;
+        paymentId.startsWith('pay_') &&
+        orderId.startsWith('order_') &&
+        signature.isNotEmpty;
   }
 
   @override
@@ -1279,6 +1657,13 @@ class DemoOrisonRepository implements OrisonRepository {
       return false;
     }
     _homeworkStatuses[homeworkId] = completed;
+    if (completed) {
+      _homeworkDoneAt[homeworkId] = DateTime.now();
+    } else {
+      _homeworkDoneAt.remove(homeworkId);
+      // A parent un-ticking reopens the work for checking.
+      _homeworkReviews[homeworkId]?.remove(_parentChildId);
+    }
     return true;
   }
 
@@ -1321,5 +1706,460 @@ class DemoOrisonRepository implements OrisonRepository {
     );
     _helpRequests.insert(0, request);
     return request;
+  }
+
+  @override
+  Future<ParentConsent> decideParentConsent(
+      String consentId, String decision) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final index = _parentConsents.indexWhere((item) => item.id == consentId);
+    if (index < 0) throw StateError('Consent request not found');
+    final updated = _parentConsents[index]
+        .copyWith(decision: decision, decidedAt: DateTime.now());
+    _parentConsents[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<AuthorizedPickupPerson> addAuthorizedPickup({
+    required String studentId,
+    required String name,
+    required String relation,
+    required DateTime validUntil,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    final person = AuthorizedPickupPerson(
+      id: 'PICK-${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      relation: relation,
+      status: 'Pending school verification',
+      validUntil: validUntil,
+      addedBy: 'Parent',
+    );
+    _pickupPeople.add(person);
+    return person;
+  }
+
+  @override
+  Future<ParentConversation> sendParentMessage({
+    required String studentId,
+    required String department,
+    required String subject,
+    required String message,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    final responseHours = department == 'Transport desk' ? 1 : 4;
+    final conversation = ParentConversation(
+      id: 'MSG-${DateTime.now().millisecondsSinceEpoch}',
+      department: department,
+      subject: subject,
+      message: message,
+      status: 'Sent · Awaiting response',
+      ownerRole: department,
+      createdAt: DateTime.now(),
+      slaDueAt: DateTime.now().add(Duration(hours: responseHours)),
+      studentName: _parentChildName,
+      parentName: 'Lakshmi Reddy',
+    );
+    _parentConversations.insert(0, conversation);
+    return conversation;
+  }
+
+  // ---------------- Cross-role workflows ----------------
+  @override
+  Future<List<LeaveRequest>> loadStudentLeaveRequests() async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    return List<LeaveRequest>.unmodifiable(_leaveRequests);
+  }
+
+  @override
+  Future<LeaveRequest> decideStudentLeave(
+      String leaveId, String decision) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final index = _leaveRequests.indexWhere((item) => item.id == leaveId);
+    if (index < 0) throw StateError('Leave request not found');
+    final old = _leaveRequests[index];
+    final updated = LeaveRequest(
+      id: old.id,
+      type: old.type,
+      from: old.from,
+      to: old.to,
+      description: old.description,
+      status: decision,
+      appliedOn: old.appliedOn,
+      attachmentName: old.attachmentName,
+    );
+    _leaveRequests[index] = updated;
+    _pushParentNotice(
+      'Leave request $decision',
+      'Your ${old.type.toLowerCase()} request for $_parentChildName '
+          '(${old.from.day}/${old.from.month} – ${old.to.day}/${old.to.month}) was ${decision.toLowerCase()} by the class teacher.',
+      category: 'Leave',
+      issuer: 'Class Teacher',
+    );
+    return updated;
+  }
+
+  @override
+  Future<List<HelpRequest>> loadHelpDeskInbox() async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    return List<HelpRequest>.unmodifiable(_helpRequests);
+  }
+
+  String? helpReplyFor(String requestId) => _helpReplies[requestId];
+
+  @override
+  Future<HelpRequest> replyToHelpRequest(String requestId, String reply) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final index = _helpRequests.indexWhere((item) => item.id == requestId);
+    if (index < 0) throw StateError('Help request not found');
+    final old = _helpRequests[index];
+    final updated = HelpRequest(
+      id: old.id,
+      kind: old.kind,
+      category: old.category,
+      description: old.description,
+      status: 'Resolved',
+      createdAt: old.createdAt,
+      priority: old.priority,
+      preferredTime: old.preferredTime,
+      attachmentName: old.attachmentName,
+      parentName: old.parentName,
+      studentName: old.studentName,
+      mobile: old.mobile,
+      reply: reply,
+    );
+    _helpRequests[index] = updated;
+    _helpReplies[requestId] = reply;
+    _pushParentNotice('Reply to your request ${old.id}', reply,
+        category: 'Help desk', issuer: 'School staff');
+    return updated;
+  }
+
+  @override
+  Future<List<AuthorizedPickupPerson>> loadAuthorizedPickups() async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    return List<AuthorizedPickupPerson>.unmodifiable(_pickupPeople);
+  }
+
+  @override
+  Future<GateLog> verifyPickup(
+      {required String personId,
+      required String outcome,
+      required String verifiedBy}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final person = _pickupPeople.firstWhere((item) => item.id == personId);
+    final log = GateLog(
+      id: 'GATE-${DateTime.now().millisecondsSinceEpoch}',
+      personName: person.name,
+      relation: person.relation,
+      studentName: _parentChildName,
+      verifiedBy: verifiedBy,
+      at: DateTime.now(),
+      outcome: outcome,
+    );
+    _gateLogs.insert(0, log);
+    _pushParentNotice(
+      outcome == 'Released'
+          ? '$_parentChildName released to ${person.name}'
+          : 'Pick-up refused for ${person.name}',
+      outcome == 'Released'
+          ? '$_parentChildName left school with ${person.name} (${person.relation}) at ${log.at.hour.toString().padLeft(2, '0')}:${log.at.minute.toString().padLeft(2, '0')}, verified by $verifiedBy.'
+          : 'A pick-up attempt by ${person.name} was refused at the gate. Please call the school office.',
+      category: 'Safety',
+      priority: outcome == 'Released' ? 'Normal' : 'Urgent',
+      issuer: 'Gate security',
+    );
+    return log;
+  }
+
+  @override
+  Future<List<GateLog>> loadGateLogs() async =>
+      List<GateLog>.unmodifiable(_gateLogs);
+
+  @override
+  Future<List<DiaryEntry>> loadClassDiary() async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    return List<DiaryEntry>.unmodifiable(_diary);
+  }
+
+  @override
+  Future<DiaryEntry> postClassDiary(
+      {required String subject,
+      required String text,
+      required String postedBy}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final entry = DiaryEntry(
+      id: 'DIARY-${DateTime.now().millisecondsSinceEpoch}',
+      classLabel: _classLabel,
+      subject: subject,
+      text: text,
+      postedBy: postedBy,
+      postedAt: DateTime.now(),
+    );
+    _diary.insert(0, entry);
+    return entry;
+  }
+
+  @override
+  Future<List<PtmSlot>> loadPtmSlots() async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    return List<PtmSlot>.unmodifiable(_ptmSlots);
+  }
+
+  @override
+  Future<PtmSlot> createPtmSlot(
+      {required DateTime start,
+      required String teacherName,
+      required String subject}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final slot = PtmSlot(
+        id: 'PTM-${DateTime.now().millisecondsSinceEpoch}',
+        teacherName: teacherName,
+        subject: subject,
+        start: start);
+    _ptmSlots
+      ..add(slot)
+      ..sort((a, b) => a.start.compareTo(b.start));
+    return slot;
+  }
+
+  @override
+  Future<PtmSlot> bookPtmSlot(
+      {required String slotId,
+      required String parentName,
+      required String studentName}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final index = _ptmSlots.indexWhere((item) => item.id == slotId);
+    if (index < 0) throw StateError('Slot not found');
+    if (_ptmSlots[index].isBooked) {
+      throw StateError('This slot was just booked by another parent.');
+    }
+    final booked = _ptmSlots[index].book(parentName, studentName);
+    _ptmSlots[index] = booked;
+    return booked;
+  }
+
+  // ---------------- Homework checking ----------------
+  String _classLabelFor(String classId) => switch (classId) {
+        'class-11-b-physics' => 'Class 11 · Section B',
+        'class-12-a-physics' => 'Class 12 · Section A',
+        'class-10-c-physics' => 'Class 10 · Section C',
+        _ => classId,
+      };
+
+  List<Homework> _withHomeworkReviews(List<Homework> items) => items.map((h) {
+        final review = _homeworkReviews[h.id]?[_parentChildId];
+        return h.copyWith(
+          reviewStatus: review?.$1,
+          teacherFeedback: review?.$2,
+          evidence: _homeworkEvidence[h.id] ?? const [],
+          statusUpdatedAt: _homeworkDoneAt[h.id],
+        );
+      }).toList();
+
+  @override
+  Future<bool> submitHomeworkEvidence(
+      {required String studentId,
+      required String homeworkId,
+      required String fileName}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (fileName.trim().isEmpty) return false;
+    (_homeworkEvidence[homeworkId] ??= []).add(fileName.trim());
+    // Sending proof counts as handing the work in.
+    if (_homeworkStatuses.containsKey(homeworkId)) {
+      _homeworkStatuses[homeworkId] = true;
+      _homeworkDoneAt[homeworkId] ??= DateTime.now();
+    }
+    return true;
+  }
+
+  @override
+  Future<List<ReviewableHomework>> loadReviewableHomework() async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    return List<ReviewableHomework>.unmodifiable(_reviewableHomework);
+  }
+
+  @override
+  Future<List<HomeworkReviewRow>> loadHomeworkRegister(String homeworkId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final homework =
+        _reviewableHomework.where((h) => h.id == homeworkId).firstOrNull;
+    if (homework == null) return const [];
+    final teacher = await loadTeacherHome('TCH-001');
+    final students =
+        teacher.students.where((s) => s.classId == homework.classId).toList();
+    final overdue = DateUtils.dateOnly(homework.dueDate)
+        .isBefore(DateUtils.dateOnly(DateTime.now()));
+    return students.map((student) {
+      final review = _homeworkReviews[homeworkId]?[student.id];
+      final bool handedIn;
+      DateTime? doneAt;
+      List<String> evidence = const [];
+      if (student.id == _parentChildId) {
+        handedIn = _homeworkStatuses[homeworkId] ?? false;
+        doneAt = _homeworkDoneAt[homeworkId];
+        evidence = _homeworkEvidence[homeworkId] ?? const [];
+      } else {
+        // Other families' answers for the demo: stable per student and homework.
+        handedIn = (student.id.hashCode ^ homeworkId.hashCode) % 3 != 0;
+        doneAt = handedIn
+            ? homework.dueDate.subtract(const Duration(hours: 20))
+            : null;
+      }
+      final status = review?.$1 ??
+          (handedIn ? 'Submitted' : (overdue ? 'Overdue' : 'Pending'));
+      return HomeworkReviewRow(
+        studentId: student.id,
+        studentName: student.name,
+        roll: student.roll,
+        status: status,
+        parentMarkedDoneAt: doneAt,
+        evidence: evidence,
+        feedback: review?.$2,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<HomeworkReviewRow> reviewHomework(
+      {required String homeworkId,
+      required String studentId,
+      required String status,
+      String feedback = ''}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!{'Verified', 'Needs correction', 'Exempted'}.contains(status)) {
+      throw ArgumentError('Choose Verified, Needs correction or Exempted.');
+    }
+    (_homeworkReviews[homeworkId] ??= {})[studentId] = (status, feedback.trim());
+    if (studentId == _parentChildId) {
+      if (status == 'Needs correction') {
+        // The work goes back to the family to redo.
+        _homeworkStatuses[homeworkId] = false;
+        _homeworkDoneAt.remove(homeworkId);
+      }
+      final hw = _reviewableHomework.where((h) => h.id == homeworkId).firstOrNull;
+      _pushParentNotice(
+        status == 'Needs correction'
+            ? 'Homework returned: ${hw?.title ?? 'homework'}'
+            : 'Homework checked: ${hw?.title ?? 'homework'}',
+        feedback.trim().isEmpty
+            ? '$_parentChildName\'s ${hw?.subject ?? ''} homework is marked $status.'
+            : '$status · ${feedback.trim()}',
+        category: 'Academic',
+        issuer: '${hw?.subject ?? 'Subject'} Teacher',
+      );
+    }
+    final rows = await loadHomeworkRegister(homeworkId);
+    return rows.firstWhere((r) => r.studentId == studentId);
+  }
+
+  // ---------------- Parent ↔ school conversations ----------------
+  @override
+  Future<List<ParentConversation>> loadParentConversations() async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final list = List<ParentConversation>.of(_parentConversations)
+      ..sort((a, b) => b.lastActivity.compareTo(a.lastActivity));
+    return List<ParentConversation>.unmodifiable(list);
+  }
+
+  @override
+  Future<ParentConversation> replyToParentConversation(String conversationId,
+      {required String text, required bool fromSchool, required String by}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final index = _parentConversations.indexWhere((c) => c.id == conversationId);
+    if (index < 0) throw StateError('Conversation not found');
+    final old = _parentConversations[index];
+    final updated = old.copyWith(
+      status: fromSchool ? 'Replied by school' : 'Parent replied · Awaiting school',
+      replies: [
+        ...old.replies,
+        ConversationReply(by: by, fromSchool: fromSchool, text: text.trim(), at: DateTime.now()),
+      ],
+    );
+    _parentConversations[index] = updated;
+    if (fromSchool) {
+      _pushParentNotice('Reply from $by', text.trim(),
+          category: 'Messages', issuer: by);
+    }
+    return updated;
+  }
+
+  @override
+  Future<ParentConversation> sendSchoolMessageToParent(
+      {required String studentId,
+      required String studentName,
+      required String subject,
+      required String message,
+      required String by}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final conversation = ParentConversation(
+      id: 'MSG-${DateTime.now().millisecondsSinceEpoch}',
+      department: 'Class teacher',
+      subject: subject.trim(),
+      message: message.trim(),
+      status: 'Sent to parent',
+      ownerRole: 'Class teacher',
+      createdAt: DateTime.now(),
+      slaDueAt: DateTime.now().add(const Duration(days: 1)),
+      studentName: studentName,
+      parentName: studentId == _parentChildId ? 'Lakshmi Reddy' : 'Parent',
+      startedBySchool: true,
+      startedBy: by,
+    );
+    _parentConversations.insert(0, conversation);
+    if (studentId == _parentChildId) {
+      _pushParentNotice('Message from $by', '${subject.trim()} · ${message.trim()}',
+          category: 'Messages', issuer: by);
+    }
+    return conversation;
+  }
+
+  @override
+  Future<ParentConversation> closeParentConversation(String conversationId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final index = _parentConversations.indexWhere((c) => c.id == conversationId);
+    if (index < 0) throw StateError('Conversation not found');
+    final updated = _parentConversations[index].copyWith(status: 'Resolved');
+    _parentConversations[index] = updated;
+    return updated;
+  }
+
+  // ---------------- Offline payment proof ----------------
+  @override
+  Future<PaymentProof> submitPaymentProof(
+      {required String studentId,
+      required String studentName,
+      required String feeTitle,
+      required double amount,
+      required String mode,
+      required String reference,
+      required DateTime paidOn,
+      required String fileName}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    if (amount <= 0) throw ArgumentError('Enter the amount you paid.');
+    if (reference.trim().isEmpty) throw ArgumentError('Enter the transaction or cheque reference.');
+    if (fileName.trim().isEmpty) throw ArgumentError('Attach the receipt or screenshot.');
+    final proof = PaymentProof(
+      id: 'PP-${DateTime.now().millisecondsSinceEpoch.toString().substring(6)}',
+      studentId: studentId,
+      studentName: studentName,
+      feeTitle: feeTitle,
+      amount: amount,
+      mode: mode,
+      reference: reference.trim(),
+      paidOn: paidOn,
+      fileName: fileName.trim(),
+      status: 'Under review',
+      submittedAt: DateTime.now(),
+    );
+    _paymentProofs.insert(0, proof);
+    return proof;
+  }
+
+  @override
+  Future<List<PaymentProof>> loadPaymentProofs() async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    return List<PaymentProof>.unmodifiable(_paymentProofs);
   }
 }

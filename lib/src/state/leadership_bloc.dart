@@ -17,6 +17,14 @@ class LeadershipLoaded extends LeadershipEvent {
   List<Object?> get props => [userId];
 }
 
+/// Pull-to-refresh: reload data without replacing the screen with a spinner.
+class LeadershipRefreshed extends LeadershipEvent {
+  const LeadershipRefreshed(this.userId);
+  final String userId;
+  @override
+  List<Object?> get props => [userId];
+}
+
 class LeadershipApprovalDecided extends LeadershipEvent {
   const LeadershipApprovalDecided(this.approvalId, this.decision);
   final String approvalId;
@@ -78,6 +86,20 @@ class LeadershipBloc extends Bloc<LeadershipEvent, LeadershipState> {
             LeadershipReady(await repository.loadLeadershipHome(event.userId)));
       } catch (_) {
         emit(const LeadershipFailure('Unable to load leadership workspace.'));
+      }
+    });
+    on<LeadershipRefreshed>((event, emit) async {
+      final current = state;
+      try {
+        final data = await repository.loadLeadershipHome(event.userId);
+        emit(current is LeadershipReady
+            ? current.copyWith(data: data)
+            : LeadershipReady(data));
+      } catch (_) {
+        if (current is LeadershipReady) {
+          emit(current.copyWith(
+              message: 'Could not refresh. Check your connection.'));
+        }
       }
     });
 

@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'connected_models.dart';
 
 class Student extends Equatable {
   const Student(
@@ -110,6 +111,9 @@ class Homework extends Equatable {
     required this.teacher,
     required this.completed,
     this.statusUpdatedAt,
+    this.reviewStatus,
+    this.teacherFeedback,
+    this.evidence = const [],
   });
   final String id;
   final String subject;
@@ -121,7 +125,20 @@ class Homework extends Equatable {
   final bool completed;
   final DateTime? statusUpdatedAt;
 
-  Homework copyWith({bool? completed, DateTime? statusUpdatedAt}) => Homework(
+  /// Teacher's verdict after checking: 'Verified', 'Needs correction' or 'Exempted'. Null until checked.
+  final String? reviewStatus;
+  final String? teacherFeedback;
+
+  /// File names of photos / documents the parent attached as proof of the work.
+  final List<String> evidence;
+
+  Homework copyWith(
+          {bool? completed,
+          DateTime? statusUpdatedAt,
+          String? reviewStatus,
+          String? teacherFeedback,
+          List<String>? evidence}) =>
+      Homework(
         id: id,
         subject: subject,
         title: title,
@@ -131,6 +148,9 @@ class Homework extends Equatable {
         teacher: teacher,
         completed: completed ?? this.completed,
         statusUpdatedAt: statusUpdatedAt ?? this.statusUpdatedAt,
+        reviewStatus: reviewStatus ?? this.reviewStatus,
+        teacherFeedback: teacherFeedback ?? this.teacherFeedback,
+        evidence: evidence ?? this.evidence,
       );
 
   @override
@@ -144,6 +164,9 @@ class Homework extends Equatable {
         teacher,
         completed,
         statusUpdatedAt,
+        reviewStatus,
+        teacherFeedback,
+        evidence,
       ];
 }
 
@@ -244,6 +267,7 @@ class HelpRequest extends Equatable {
     this.parentName,
     this.studentName,
     this.mobile,
+    this.reply,
   });
   final String id;
   final String kind;
@@ -257,6 +281,9 @@ class HelpRequest extends Equatable {
   final String? parentName;
   final String? studentName;
   final String? mobile;
+
+  /// The school's written reply, shown to the parent.
+  final String? reply;
 
   @override
   List<Object?> get props => [
@@ -272,6 +299,7 @@ class HelpRequest extends Equatable {
         parentName,
         studentName,
         mobile,
+        reply,
       ];
 }
 
@@ -353,6 +381,140 @@ class ParentProfile extends Equatable {
       ];
 }
 
+class ParentConsent extends Equatable {
+  const ParentConsent(
+      {required this.id,
+      required this.title,
+      required this.detail,
+      required this.ownerRole,
+      required this.dueDate,
+      this.decision = 'Pending',
+      this.decidedAt});
+  final String id;
+  final String title;
+  final String detail;
+  final String ownerRole;
+  final DateTime dueDate;
+  final String decision;
+  final DateTime? decidedAt;
+  ParentConsent copyWith({String? decision, DateTime? decidedAt}) =>
+      ParentConsent(
+          id: id,
+          title: title,
+          detail: detail,
+          ownerRole: ownerRole,
+          dueDate: dueDate,
+          decision: decision ?? this.decision,
+          decidedAt: decidedAt ?? this.decidedAt);
+  @override
+  List<Object?> get props =>
+      [id, title, detail, ownerRole, dueDate, decision, decidedAt];
+}
+
+class AuthorizedPickupPerson extends Equatable {
+  const AuthorizedPickupPerson(
+      {required this.id,
+      required this.name,
+      required this.relation,
+      required this.status,
+      required this.validUntil,
+      required this.addedBy});
+  final String id;
+  final String name;
+  final String relation;
+  final String status;
+  final DateTime validUntil;
+  final String addedBy;
+  @override
+  List<Object?> get props => [id, name, relation, status, validUntil, addedBy];
+}
+
+class ParentConversation extends Equatable {
+  const ParentConversation(
+      {required this.id,
+      required this.department,
+      required this.subject,
+      required this.message,
+      required this.status,
+      required this.ownerRole,
+      required this.createdAt,
+      required this.slaDueAt,
+      this.replies = const [],
+      this.studentName,
+      this.parentName,
+      this.startedBySchool = false,
+      this.startedBy});
+  final String id;
+  final String department;
+  final String subject;
+  final String message;
+  final String status;
+  final String ownerRole;
+  final DateTime createdAt;
+  final DateTime slaDueAt;
+
+  /// Every reply after the first message, oldest first.
+  final List<ConversationReply> replies;
+  final String? studentName;
+  final String? parentName;
+
+  /// True when a teacher / the office started the conversation.
+  final bool startedBySchool;
+  final String? startedBy;
+
+  DateTime get lastActivity => replies.isEmpty ? createdAt : replies.last.at;
+
+  ParentConversation copyWith({String? status, List<ConversationReply>? replies}) =>
+      ParentConversation(
+          id: id,
+          department: department,
+          subject: subject,
+          message: message,
+          status: status ?? this.status,
+          ownerRole: ownerRole,
+          createdAt: createdAt,
+          slaDueAt: slaDueAt,
+          replies: replies ?? this.replies,
+          studentName: studentName,
+          parentName: parentName,
+          startedBySchool: startedBySchool,
+          startedBy: startedBy);
+  @override
+  List<Object?> get props => [
+        id,
+        department,
+        subject,
+        message,
+        status,
+        ownerRole,
+        createdAt,
+        slaDueAt,
+        replies,
+        studentName,
+        parentName,
+        startedBySchool,
+        startedBy
+      ];
+}
+
+class ParentCalendarItem extends Equatable {
+  const ParentCalendarItem(
+      {required this.id,
+      required this.date,
+      required this.title,
+      required this.type,
+      required this.ownerRole,
+      required this.updatedAt});
+  final String id;
+  final DateTime date;
+  final String title;
+  final String type;
+  final String ownerRole;
+  final DateTime updatedAt;
+  @override
+  List<Object?> get props => [id, date, title, type, ownerRole, updatedAt];
+}
+
 class ParentSnapshot extends Equatable {
   const ParentSnapshot(
       {required this.students,
@@ -363,7 +525,11 @@ class ParentSnapshot extends Equatable {
       required this.leaveRequests,
       required this.helpRequests,
       required this.notices,
-      required this.profile});
+      required this.profile,
+      this.consents = const [],
+      this.pickupPeople = const [],
+      this.conversations = const [],
+      this.calendarItems = const []});
   final List<Student> students;
   final List<AttendanceRecord> attendance;
   final List<Grade> grades;
@@ -373,6 +539,39 @@ class ParentSnapshot extends Equatable {
   final List<HelpRequest> helpRequests;
   final List<Notice> notices;
   final ParentProfile profile;
+  final List<ParentConsent> consents;
+  final List<AuthorizedPickupPerson> pickupPeople;
+  final List<ParentConversation> conversations;
+  final List<ParentCalendarItem> calendarItems;
+  ParentSnapshot copyWith({
+    List<Student>? students,
+    List<AttendanceRecord>? attendance,
+    List<Grade>? grades,
+    List<FeeItem>? fees,
+    List<Homework>? homework,
+    List<LeaveRequest>? leaveRequests,
+    List<HelpRequest>? helpRequests,
+    List<Notice>? notices,
+    ParentProfile? profile,
+    List<ParentConsent>? consents,
+    List<AuthorizedPickupPerson>? pickupPeople,
+    List<ParentConversation>? conversations,
+    List<ParentCalendarItem>? calendarItems,
+  }) =>
+      ParentSnapshot(
+          students: students ?? this.students,
+          attendance: attendance ?? this.attendance,
+          grades: grades ?? this.grades,
+          fees: fees ?? this.fees,
+          homework: homework ?? this.homework,
+          leaveRequests: leaveRequests ?? this.leaveRequests,
+          helpRequests: helpRequests ?? this.helpRequests,
+          notices: notices ?? this.notices,
+          profile: profile ?? this.profile,
+          consents: consents ?? this.consents,
+          pickupPeople: pickupPeople ?? this.pickupPeople,
+          conversations: conversations ?? this.conversations,
+          calendarItems: calendarItems ?? this.calendarItems);
   @override
   List<Object?> get props => [
         students,
@@ -384,5 +583,9 @@ class ParentSnapshot extends Equatable {
         helpRequests,
         notices,
         profile,
+        consents,
+        pickupPeople,
+        conversations,
+        calendarItems,
       ];
 }
