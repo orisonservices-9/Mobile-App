@@ -228,6 +228,8 @@ class LeaveRequest extends Equatable {
     required this.status,
     required this.appliedOn,
     this.attachmentName,
+    this.duration = 'Full Day',
+    this.reviewNote = '',
   });
   final String id;
   final String type;
@@ -238,7 +240,30 @@ class LeaveRequest extends Equatable {
   final DateTime appliedOn;
   final String? attachmentName;
 
+  /// Full Day, First Half or Second Half (the server accepts only these).
+  final String duration;
+
+  /// Why the school rejected it, or any note from the school.
+  final String reviewNote;
+
   int get days => to.difference(from).inDays + 1;
+  bool get isHalfDay => duration != 'Full Day';
+  String get daysLabel => isHalfDay
+      ? 'Half day · ${duration.toLowerCase()}'
+      : '$days ${days == 1 ? 'day' : 'days'}';
+
+  LeaveRequest copyWith({String? status, String? reviewNote}) => LeaveRequest(
+        id: id,
+        type: type,
+        from: from,
+        to: to,
+        description: description,
+        status: status ?? this.status,
+        appliedOn: appliedOn,
+        attachmentName: attachmentName,
+        duration: duration,
+        reviewNote: reviewNote ?? this.reviewNote,
+      );
 
   @override
   List<Object?> get props => [
@@ -250,6 +275,8 @@ class LeaveRequest extends Equatable {
         status,
         appliedOn,
         attachmentName,
+        duration,
+        reviewNote,
       ];
 }
 

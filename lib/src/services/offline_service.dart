@@ -25,7 +25,7 @@ class OfflineService with WidgetsBindingObserver {
     final service = OfflineService._(repository);
     _instance = service;
     WidgetsBinding.instance.addObserver(service);
-    service.pending.value = service._read().length;
+    service._count(service._read());
     service._timer =
         Timer.periodic(const Duration(seconds: 20), (_) => service.check());
     unawaited(service.check());
@@ -35,6 +35,9 @@ class OfflineService with WidgetsBindingObserver {
   final online = ValueNotifier<bool>(true);
   final pending = ValueNotifier<int>(0);
   final lastSynced = ValueNotifier<DateTime?>(null);
+
+  /// Attendance the school did not accept. It stays on the phone until the teacher submits that day again.
+  final refused = ValueNotifier<int>(0);
   Timer? _timer;
   bool _syncing = false;
 
@@ -63,7 +66,24 @@ class OfflineService with WidgetsBindingObserver {
 
   Future<void> _write(List<Map<String, dynamic>> items) async {
     await AppSettings.instance.prefs.setString(_key, jsonEncode(items));
-    pending.value = items.length;
+    _count(items);
+  }
+
+  void _count(List<Map<String, dynamic>> items) {
+    final no = items.where((e) => e['refused'] == true).length;
+    refused.value = no;
+    pending.value = items.length - no;
+  }
+
+  /// Call after attendance for this class and date was saved, so an older waiting copy is not sent again.
+  Future<void> clearAttendance(String classId, DateTime date) async {
+    final items = _read();
+    final left = items
+        .where((e) => !(e['type'] == 'attendance' &&
+            e['classId'] == classId &&
+            e['date'] == date.toIso8601String()))
+        .toList();
+    if (left.length != items.length) await _write(left);
   }
 
   Future<void> queueAttendance(
@@ -82,13 +102,21 @@ class OfflineService with WidgetsBindingObserver {
     await _write(items);
   }
 
-  Future<void> queueDiary(String subject, String text, String postedBy) async {
+  Future<void> queueDiary(String subject, String text, String postedBy,
+      {String? classLabel,
+      DateTime? forDate,
+      String homework = '',
+      String parentNote = ''}) async {
     await _write(_read()
       ..add({
         'type': 'diary',
         'subject': subject,
         'text': text,
-        'postedBy': postedBy
+        'postedBy': postedBy,
+        'classLabel': classLabel,
+        'forDate': forDate?.toIso8601String(),
+        'homework': homework,
+        'parentNote': parentNote,
       }));
   }
 
@@ -98,28 +126,44 @@ class OfflineService with WidgetsBindingObserver {
     try {
       final items = _read();
       final failed = <Map<String, dynamic>>[];
+      var sent = 0;
       for (final item in items) {
+        if (item['refused'] == true) {
+          failed.add(item); // needs the teacher, not another try
+          continue;
+        }
         try {
           switch (item['type']) {
             case 'attendance':
-              await repository.submitTeacherAttendance(
+              final saved = await repository.submitTeacherAttendance(
                 classId: item['classId'] as String,
                 date: DateTime.parse(item['date'] as String),
                 statuses: (item['statuses'] as Map).cast<String, String>(),
               );
+              if (!saved) {
+                failed.add({...item, 'refused': true});
+                continue;
+              }
             case 'diary':
               await repository.postClassDiary(
                 subject: item['subject'] as String,
                 text: item['text'] as String,
                 postedBy: item['postedBy'] as String,
+                classLabel: item['classLabel'] as String?,
+                forDate: item['forDate'] == null
+                    ? null
+                    : DateTime.parse(item['forDate'] as String),
+                homework: (item['homework'] as String?) ?? '',
+                parentNote: (item['parentNote'] as String?) ?? '',
               );
           }
+          sent++;
         } catch (_) {
           failed.add(item);
         }
       }
       await _write(failed);
-      if (items.isNotEmpty && failed.length < items.length) {
+      if (sent > 0) {
         lastSynced.value = DateTime.now();
       }
     } finally {

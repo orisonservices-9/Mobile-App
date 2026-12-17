@@ -4,15 +4,14 @@ import 'package:intl/intl.dart';
 
 import '../models/leadership_models.dart';
 import '../school_brand.dart';
+import '../services/leadership_report.dart';
+import '../widgets/saved_records.dart';
 
 const _navy = Color(0xFF101A35);
 const _blue = Color(0xFF3157C8);
 const _green = Color(0xFF07966C);
 const _orange = Color(0xFFE89718);
 const _muted = Color(0xFF68758A);
-
-void _done(BuildContext context, String text) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
 class DirectorActionCentrePage extends StatefulWidget {
   const DirectorActionCentrePage({required this.data, super.key});
@@ -24,9 +23,7 @@ class DirectorActionCentrePage extends StatefulWidget {
 }
 
 class _DirectorActionCentrePageState extends State<DirectorActionCentrePage> {
-  String branch = 'All campuses';
-  String period = 'Today';
-  final completed = <String>{};
+  Set<String> completed = {};
 
   @override
   Widget build(BuildContext context) {
@@ -77,47 +74,36 @@ class _DirectorActionCentrePageState extends State<DirectorActionCentrePage> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         _Hero(
             title:
-                '${actions.length - completed.length} actions need ownership',
-            subtitle: 'Verified priorities across $branch · $period',
+                '${actions.where((a) => !completed.contains(a.$2)).length} things need your decision',
+            subtitle: 'Write what you decided. It then leaves this list.',
             icon: Icons.task_alt_rounded),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-              child: _selector(
-                  'Campus',
-                  branch,
-                  ['All campuses', ...widget.data.branches.map((e) => e.name)],
-                  (v) => setState(() => branch = v!))),
-          const SizedBox(width: 9),
-          Expanded(
-              child: _selector(
-                  'Period',
-                  period,
-                  const ['Today', 'This week', 'This month'],
-                  (v) => setState(() => period = v!))),
-        ]),
         const SizedBox(height: 12),
         const _Freshness(
             source: 'School ERP, GPS and service desk',
             owner: 'System integration service'),
         const SizedBox(height: 16),
         ...actions
-            .where((a) => !completed.contains(a.$1))
+            .where((a) => !completed.contains(a.$2))
             .map((a) => _ActionCard(
                   title: a.$2,
                   owner: a.$3,
                   deadline: a.$4,
                   evidence: a.$5,
-                  action: a.$6,
-                  onTap: () => setState(() {
-                    completed.add(a.$1);
-                    _done(context, '${a.$2} recorded in the audit trail.');
-                  }),
+                  button: NoteButton(
+                      area: 'director_actions',
+                      about: a.$2,
+                      label: a.$6,
+                      status: 'Decided',
+                      filled: true),
                 )),
-        if (completed.isNotEmpty)
-          Text('${completed.length} actions completed in this review',
-              style:
-                  const TextStyle(color: _green, fontWeight: FontWeight.w800)),
+        SavedRecordsSection(
+            area: 'director_actions',
+            heading: 'Your decisions',
+            // Today's decisions only, so the list is full again tomorrow.
+            onLoaded: (rows) => setState(() => completed = {
+                  for (final r in rows)
+                    if (DateUtils.isSameDay(r.savedAt, DateTime.now())) r.title
+                })),
       ]),
     );
   }
@@ -132,7 +118,6 @@ class DirectorAdmissionsCrmPage extends StatefulWidget {
 
 class _DirectorAdmissionsCrmPageState extends State<DirectorAdmissionsCrmPage> {
   String stage = 'All stages';
-  final contacted = <String>{};
   static const leads = [
     (
       'ADM-218',
@@ -217,22 +202,29 @@ class _DirectorAdmissionsCrmPageState extends State<DirectorAdmissionsCrmPage> {
                       const SizedBox(height: 8),
                       Row(children: [
                         Expanded(
-                            child: OutlinedButton(
-                                onPressed: () =>
-                                    _done(context, 'Lead reassignment opened.'),
-                                child: const Text('Reassign'))),
+                            child: NoteButton(
+                                area: 'admission_leads',
+                                about: '${lead.$2} · reassign',
+                                label: 'Reassign',
+                                noteLabel: 'Why?',
+                                choiceLabel: 'Give to',
+                                choices: const [
+                                  'Nandini · Counsellor',
+                                  'Rohit · Counsellor'
+                                ],
+                                status: 'Reassign')),
                         const SizedBox(width: 8),
                         Expanded(
-                            child: FilledButton(
-                                onPressed: contacted.contains(lead.$1)
-                                    ? null
-                                    : () =>
-                                        setState(() => contacted.add(lead.$1)),
-                                child: Text(contacted.contains(lead.$1)
-                                    ? 'Contact logged'
-                                    : 'Log follow-up')))
+                            child: NoteButton(
+                                area: 'admission_leads',
+                                about: '${lead.$2} · follow-up',
+                                label: 'Follow-up',
+                                noteLabel: 'What did the family say?',
+                                status: 'Follow-up',
+                                filled: true))
                       ])
                     ])))),
+        const SavedRecordsSection(area: 'admission_leads'),
       ]),
     );
   }
@@ -248,7 +240,6 @@ class DirectorAttendanceCompliancePage extends StatefulWidget {
 class _DirectorAttendanceCompliancePageState
     extends State<DirectorAttendanceCompliancePage> {
   DateTime date = DateUtils.dateOnly(DateTime.now());
-  final notified = <String>{};
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -312,23 +303,24 @@ class _DirectorAttendanceCompliancePageState
                     style: const TextStyle(fontWeight: FontWeight.w900)),
                 subtitle: Text('${e.$2}\n${e.$4}',
                     style: const TextStyle(fontSize: 11.5)),
-                trailing: TextButton(
-                    onPressed: notified.contains(e.$1)
-                        ? null
-                        : () => setState(() => notified.add(e.$1)),
-                    child:
-                        Text(notified.contains(e.$1) ? 'Notified' : 'Notify')),
+                trailing: NoteButton(
+                    area: 'attendance_registers',
+                    about: e.$1,
+                    label: 'Note',
+                    noteLabel: 'What will you tell the teacher?'),
               )),
           const SizedBox(height: 12),
           const _Freshness(
               source: 'Class attendance registers',
-              owner: 'Academic office · last sync 09:32 AM'),
+              owner: 'Academic office'),
+          const SavedRecordsSection(area: 'attendance_registers'),
         ]),
       );
 }
 
 class DirectorReportsGovernancePage extends StatefulWidget {
-  const DirectorReportsGovernancePage({super.key});
+  const DirectorReportsGovernancePage({required this.data, super.key});
+  final LeadershipSnapshot data;
   @override
   State<DirectorReportsGovernancePage> createState() =>
       _DirectorReportsGovernancePageState();
@@ -336,9 +328,6 @@ class DirectorReportsGovernancePage extends StatefulWidget {
 
 class _DirectorReportsGovernancePageState
     extends State<DirectorReportsGovernancePage> {
-  String branch = 'All campuses';
-  String range = 'This month';
-  final scheduled = <String>{};
   static const reports = [
     ('Academic performance', 'Exams, subjects, teachers and interventions'),
     (
@@ -358,28 +347,12 @@ class _DirectorReportsGovernancePageState
           const _Hero(
               title: 'Board-ready reporting',
               subtitle:
-                  'Filtered, attributable and scheduled institutional reports',
+                  'Tap a report to share it as a PDF',
               icon: Icons.analytics_rounded),
           const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-                child: _selector(
-                    'Campus',
-                    branch,
-                    const ['All campuses', 'Main Campus', 'North Campus'],
-                    (v) => setState(() => branch = v!))),
-            const SizedBox(width: 8),
-            Expanded(
-                child: _selector(
-                    'Period',
-                    range,
-                    const ['Today', 'This week', 'This month', 'Academic year'],
-                    (v) => setState(() => range = v!)))
-          ]),
-          const SizedBox(height: 12),
           const _Freshness(
-              source: 'Verified school ERP',
-              owner: 'Data Office · synced 2 minutes ago'),
+              source: 'The figures shown in this app',
+              owner: 'the school office'),
           const SizedBox(height: 12),
           ...reports.map((r) => Card(
                   child: ListTile(
@@ -388,32 +361,12 @@ class _DirectorReportsGovernancePageState
                     child: Icon(Icons.description_outlined, color: _blue)),
                 title: Text(r.$1,
                     style: const TextStyle(fontWeight: FontWeight.w900)),
-                subtitle: Text('${r.$2}\n$branch · $range',
+                subtitle: Text(r.$2,
                     style: const TextStyle(fontSize: 11.5)),
-                trailing: PopupMenuButton<String>(
-                    onSelected: (value) {
-                      if (value == 'schedule') {
-                        setState(() => scheduled.add(r.$1));
-                      }
-                      _done(
-                          context,
-                          value == 'schedule'
-                              ? '${r.$1} scheduled.'
-                              : '${r.$1} prepared as ${value.toUpperCase()}.');
-                    },
-                    itemBuilder: (_) => const [
-                          PopupMenuItem(
-                              value: 'pdf', child: Text('Download PDF')),
-                          PopupMenuItem(
-                              value: 'excel', child: Text('Download Excel')),
-                          PopupMenuItem(
-                              value: 'schedule', child: Text('Schedule report'))
-                        ]),
+                trailing: const Icon(Icons.picture_as_pdf_outlined),
+                onTap: () =>
+                    shareLeadershipReport(context, r.$1, widget.data),
               ))),
-          if (scheduled.isNotEmpty)
-            Text('${scheduled.length} recurring reports scheduled',
-                style: const TextStyle(
-                    color: _green, fontWeight: FontWeight.w800)),
         ]),
       );
 }
@@ -480,10 +433,18 @@ class _DirectorCalendarWorkspacePageState
                   subtitle: Text(
                       '${e.time} · ${e.location}\nUpdated by ${e.updatedByName} · ${e.updatedByRole} · ${e.updatedAt}',
                       style: const TextStyle(fontSize: 11.5)),
-                  trailing: IconButton(
-                      onPressed: () => _done(context,
-                          'Participants, attachments and meeting minutes opened.'),
-                      icon: const Icon(Icons.chevron_right_rounded)))))
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showDialog<void>(
+                      context: context,
+                      builder: (dialog) => AlertDialog(
+                              title: Text(e.title),
+                              content: Text(
+                                  '${e.category}\n${e.time}\n${e.location}\n\nLast changed by ${e.updatedByName} (${e.updatedByRole}), ${e.updatedAt}'),
+                              actions: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(dialog),
+                                    child: const Text('Close'))
+                              ])))))
         ]),
       );
 }
@@ -598,10 +559,9 @@ class _ActionCard extends StatelessWidget {
       required this.owner,
       required this.deadline,
       required this.evidence,
-      required this.action,
-      required this.onTap});
-  final String title, owner, deadline, evidence, action;
-  final VoidCallback onTap;
+      required this.button});
+  final String title, owner, deadline, evidence;
+  final Widget button;
   @override
   Widget build(BuildContext context) => Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -622,6 +582,6 @@ class _ActionCard extends StatelessWidget {
             const SizedBox(height: 8),
             SizedBox(
                 width: double.infinity,
-                child: FilledButton(onPressed: onTap, child: Text(action)))
+                child: button)
           ])));
 }

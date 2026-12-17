@@ -4,7 +4,6 @@ import '../l10n/strings.dart';
 import '../services/app_settings.dart';
 import '../services/biometric_service.dart';
 import '../services/notification_service.dart';
-import 'look_picker.dart';
 
 /// Shared settings block for Parent, Teacher and Director: language, dark mode,
 /// phone notifications and fingerprint unlock.
@@ -37,15 +36,6 @@ class _AppPreferencesSectionState extends State<AppPreferencesSection> {
         border: Border.all(color: const Color(0xFFE5E9F0)),
       ),
       child: Column(children: [
-        ListTile(
-          leading: const Icon(Icons.palette_outlined),
-          title: Text(tr('App look'),
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          subtitle: Text(lookLabel()),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => showLookPicker(context),
-        ),
-        const Divider(height: 1),
         ListTile(
           leading: const Icon(Icons.translate_rounded),
           title: Text(tr('App language'),

@@ -184,6 +184,10 @@ class TeacherBloc extends Bloc<TeacherEvent, TeacherState> {
         emit(current.copyWith(message: 'Attendance could not be saved.'));
         return;
       }
+      if (OfflineService.isStarted) {
+        await OfflineService.instance
+            .clearAttendance(event.classId, event.date);
+      }
       emit(current.copyWith(
         data: current.data.copyWith(
           classes: current.data.classes

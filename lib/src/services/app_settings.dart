@@ -57,27 +57,6 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Look of the app: 'minimal' (black and white), 'classic' (colourful indigo) or 'custom'.
-  /// Same three choices as Settings > Appearance on the ERP website.
-  String get uiStyle => _prefs.getString('ui_style') ?? 'minimal';
-  Future<void> setUiStyle(String value) async {
-    await _prefs.setString('ui_style', value);
-    notifyListeners();
-  }
-
-  /// Custom look: the school colour (ARGB int) and the banner gradient (index into kLookGradients).
-  int get customAccent => _prefs.getInt('ui_accent') ?? 0xFF4F46E5;
-  int get customGradient => _prefs.getInt('ui_gradient') ?? 0;
-  Future<void> setCustomAccent(int argb) async {
-    await _prefs.setInt('ui_accent', argb);
-    notifyListeners();
-  }
-
-  Future<void> setCustomGradient(int index) async {
-    await _prefs.setInt('ui_gradient', index);
-    notifyListeners();
-  }
-
   SharedPreferences get prefs => _prefs;
 }
 

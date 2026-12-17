@@ -419,6 +419,26 @@ class LeadershipSnapshot extends Equatable {
   final int attentionStudentCount;
   final int topPerformerCount;
 
+  /// Same snapshot with live requests (raised in the Teacher app) added to the top of Approvals.
+  LeadershipSnapshot withExtraApprovals(List<LeadershipApproval> extra) => extra.isEmpty
+      ? this
+      : LeadershipSnapshot(
+          profile: profile, schoolHealth: schoolHealth, totalStudents: totalStudents, totalStaff: totalStaff,
+          studentAttendance: studentAttendance, staffAttendance: staffAttendance, collectedToday: collectedToday,
+          outstandingFees: outstandingFees, outstandingFeeStudents: outstandingFeeStudents,
+          admissionConversion: admissionConversion, academicRiskStudents: academicRiskStudents,
+          transportOnTime: transportOnTime,
+          pendingApprovals: pendingApprovals + extra.where((a) => a.status == 'Pending').length,
+          alerts: alerts, approvals: [...extra, ...approvals], academics: academics,
+          attendanceDivisions: attendanceDivisions, events: events, admissionFunnel: admissionFunnel,
+          syllabusUnitsBehind: syllabusUnitsBehind, openInterventions: openInterventions,
+          staleAdmissionLeads: staleAdmissionLeads, overdueFeeAccounts: overdueFeeAccounts,
+          criticalParentTickets: criticalParentTickets, delayedRoutes: delayedRoutes,
+          substitutionGaps: substitutionGaps, securityIncidents: securityIncidents,
+          collectionProgress: collectionProgress, branches: branches, teacherPerformance: teacherPerformance,
+          studentPerformance: studentPerformance, improvedStudentCount: improvedStudentCount,
+          attentionStudentCount: attentionStudentCount, topPerformerCount: topPerformerCount);
+
   LeadershipSnapshot copyWith({
     List<LeadershipAlert>? alerts,
     List<LeadershipApproval>? approvals,

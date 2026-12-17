@@ -954,7 +954,7 @@ class TeacherMorePage extends StatelessWidget {
       _TeacherService(
           Icons.fact_check_rounded,
           tr('Gradebook'),
-          'Draft, moderation & publish',
+          'Enter, save and share marks',
           const Color(0xFFE56B38),
           TeacherGradebookPage(data: data)),
       _TeacherService(
@@ -996,6 +996,24 @@ class TeacherMorePage extends StatelessWidget {
       _TeacherService(Icons.beach_access_rounded, tr('Staff leave'),
           'Apply and track approvals', Color(0xFF607D3B), TeacherLeavePage()),
       _TeacherService(
+          Icons.account_balance_wallet_rounded,
+          tr('My pay'),
+          'Payslips & salary advances',
+          const Color(0xFF15803D),
+          TeacherMyPayPage(teacherName: data.profile.name)),
+      _TeacherService(
+          Icons.fingerprint_rounded,
+          tr('My attendance'),
+          'Biometric punches & late alerts',
+          const Color(0xFFC2410C),
+          TeacherMyAttendancePage(teacherName: data.profile.name)),
+      _TeacherService(
+          Icons.outbox_rounded,
+          tr('My requests'),
+          'Raise a request to the Principal',
+          const Color(0xFF3157C8),
+          TeacherRequestsPage(teacherName: data.profile.name)),
+      _TeacherService(
           Icons.chat_bubble_outline_rounded,
           tr('Parent messages'),
           'Inbox and messages to parents',
@@ -1018,13 +1036,15 @@ class TeacherMorePage extends StatelessWidget {
           tr('Classroom diary'),
           'Shared with parents daily',
           const Color(0xFF087E8B),
-          TeacherClassDiaryPage(teacherName: data.profile.name)),
-      const _TeacherService(
+          TeacherClassDiaryPage(
+              teacherName: data.profile.name, classes: data.classes)),
+      _TeacherService(
           Icons.volunteer_activism_rounded,
           'Behaviour',
           'Recognition & concerns',
-          Color(0xFFBA5B38),
-          TeacherOperationsHubPage(kind: 'Behaviour & discipline')),
+          const Color(0xFFBA5B38),
+          TeacherOperationsHubPage(
+              kind: 'Behaviour & discipline', students: data.students)),
       const _TeacherService(
           Icons.folder_copy_rounded,
           'Resources',
@@ -1164,6 +1184,7 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
   final search = TextEditingController();
   DateTime selectedDate = DateUtils.dateOnly(DateTime.now());
   String query = '';
+  Set<String> onLeave = {};
 
   @override
   void initState() {
@@ -1174,6 +1195,27 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
     statuses = {
       for (final student in widget.data.students) student.id: 'Present'
     };
+    _loadLeave();
+  }
+
+  /// Students with approved leave are marked Leave; nobody else can be.
+  Future<void> _loadLeave() async {
+    final date = selectedDate;
+    final ids = await context
+        .read<TeacherBloc>()
+        .repository
+        .loadStudentsOnApprovedLeave(classId, date);
+    if (!mounted || date != selectedDate) return;
+    setState(() {
+      onLeave = ids;
+      for (final id in statuses.keys.toList()) {
+        if (ids.contains(id)) {
+          statuses[id] = 'Leave';
+        } else if (statuses[id] == 'Leave') {
+          statuses[id] = 'Present';
+        }
+      }
+    });
   }
 
   @override
@@ -1184,7 +1226,7 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
 
   void _markAll(String status) => setState(() {
         for (final student in widget.data.students) {
-          statuses[student.id] = status;
+          if (!onLeave.contains(student.id)) statuses[student.id] = status;
         }
       });
 
@@ -1197,7 +1239,9 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
       lastDate: today,
       helpText: 'Select attendance date',
     );
-    if (value != null) setState(() => selectedDate = value);
+    if (value == null) return;
+    setState(() => selectedDate = value);
+    await _loadLeave();
   }
 
   String get _dateLabel {
@@ -1252,10 +1296,12 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
               ]),
               const SizedBox(height: 10),
               Row(children: [
-                _CountPill(label: 'Present', value: present, color: const Color(0xFF00A878)),
-                const SizedBox(width: 8),
-                _CountPill(label: 'Absent / other', value: absent, color: SchoolBrand.primary),
-                const Spacer(),
+                Expanded(
+                  child: Wrap(spacing: 8, runSpacing: 6, children: [
+                    _CountPill(label: 'Present', value: present, color: const Color(0xFF00A878)),
+                    _CountPill(label: 'Absent / other', value: absent, color: SchoolBrand.primary),
+                  ]),
+                ),
                 IconButton(
                   tooltip: 'Mark all present',
                   onPressed: () => _markAll('Present'),
@@ -1305,7 +1351,7 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
           ]),
           const SizedBox(height: 4),
           const Text(
-              'Tap a student to mark absent. Tap the status for Late, Half Day or Leave.',
+              'Tap a student to mark absent. Tap the status for Late. Approved leave is filled in for you.',
               style: TextStyle(fontSize: 13.5, color: _muted)),
           const SizedBox(height: 9),
           if (filteredStudents.isEmpty)
@@ -1316,6 +1362,7 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
           ...filteredStudents.map((student) => _AttendanceStudent(
                 student: student,
                 value: statuses[student.id]!,
+                onLeave: onLeave.contains(student.id),
                 onChanged: (value) =>
                     setState(() => statuses[student.id] = value),
               )),
@@ -1342,15 +1389,19 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
 
 class _AttendanceStudent extends StatelessWidget {
   const _AttendanceStudent(
-      {required this.student, required this.value, required this.onChanged});
+      {required this.student,
+      required this.value,
+      required this.onLeave,
+      required this.onChanged});
   final TeacherStudent student;
   final String value;
+  final bool onLeave;
   final ValueChanged<String> onChanged;
 
   static Color colorFor(String status) => switch (status) {
         'Present' => const Color(0xFF00A878),
         'Absent' => const Color(0xFFDC2626),
-        'Late' || 'Half Day' => const Color(0xFFD97706),
+        'Late' => const Color(0xFFD97706),
         _ => _blue,
       };
 
@@ -1370,7 +1421,9 @@ class _AttendanceStudent extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(17),
             // One tap toggles Present <-> Absent; other statuses via the chip menu.
-            onTap: () => onChanged(present ? 'Absent' : 'Present'),
+            onTap: onLeave
+                ? null
+                : () => onChanged(present ? 'Absent' : 'Present'),
             child: Container(
               padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
               decoration: BoxDecoration(
@@ -1386,7 +1439,11 @@ class _AttendanceStudent extends StatelessWidget {
                         ? Text(student.name.substring(0, 1),
                             style: TextStyle(
                                 color: color, fontWeight: FontWeight.w900))
-                        : Icon(Icons.close_rounded, color: color)),
+                        : Icon(
+                            onLeave
+                                ? Icons.event_available_rounded
+                                : Icons.close_rounded,
+                            color: color)),
                 const SizedBox(width: 10),
                 Expanded(
                     child: Column(
@@ -1395,15 +1452,20 @@ class _AttendanceStudent extends StatelessWidget {
                       Text(student.name,
                           style: const TextStyle(
                               fontSize: 15, fontWeight: FontWeight.w800)),
-                      Text('Roll ${student.roll}',
+                      Text(
+                          onLeave
+                              ? 'Roll ${student.roll} · approved leave'
+                              : 'Roll ${student.roll}',
                           style:
                               const TextStyle(fontSize: 13.5, color: _muted)),
                     ])),
                 PopupMenuButton<String>(
                   tooltip: 'More attendance options',
                   initialValue: value,
+                  enabled: !onLeave,
                   onSelected: onChanged,
                   itemBuilder: (_) => kAttendanceStatuses
+                      .where((status) => status != 'Leave')
                       .map((status) => PopupMenuItem(
                           value: status,
                           child: Row(children: [
@@ -1543,72 +1605,6 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
                   minimumSize: const Size.fromHeight(54)),
               icon: const Icon(Icons.send_rounded),
               label: const Text('Publish to class'),
-            ),
-          ],
-        ),
-      );
-}
-
-class TeacherMarksPage extends StatefulWidget {
-  const TeacherMarksPage({required this.data, super.key});
-  final TeacherSnapshot data;
-  @override
-  State<TeacherMarksPage> createState() => _TeacherMarksPageState();
-}
-
-class _TeacherMarksPageState extends State<TeacherMarksPage> {
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Exam & marks')),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const _PageIntro(
-                eyebrow: 'ASSESSMENT WORKSPACE',
-                title: 'Unit Test III',
-                subtitle: 'Class 11 · Section B · Physics · Maximum 100',
-                icon: Icons.score_rounded),
-            const SizedBox(height: 16),
-            ...widget.data.students.map((student) => Container(
-                  margin: const EdgeInsets.only(bottom: 9),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(17),
-                      border: Border.all(color: const Color(0xFFE5E9F0))),
-                  child: Row(children: [
-                    CircleAvatar(
-                        backgroundColor: const Color(0xFFFFF0E8),
-                        child: Text(student.roll,
-                            style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFFE66A2C),
-                                fontWeight: FontWeight.w900))),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: Text(student.name,
-                            style: const TextStyle(
-                                fontSize: 13.5, fontWeight: FontWeight.w800))),
-                    SizedBox(
-                        width: 72,
-                        child: TextFormField(
-                            initialValue:
-                                student.performance.round().toString(),
-                            keyboardType: TextInputType.number,
-                            textAlign: TextAlign.center,
-                            decoration: const InputDecoration(
-                                isDense: true, suffixText: '/100'))),
-                  ]),
-                )),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text('Marks saved as a secure draft.'))),
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54)),
-              icon: const Icon(Icons.save_rounded),
-              label: const Text('Save marks draft'),
             ),
           ],
         ),

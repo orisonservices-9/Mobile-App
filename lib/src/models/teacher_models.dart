@@ -1,14 +1,12 @@
 import 'package:equatable/equatable.dart';
 
 /// Attendance statuses shared by the teacher app, the ERP web and the backend.
+/// The only values the school server accepts. 'Leave' is allowed only for a student whose leave was approved.
 const kAttendanceStatuses = <String>[
   'Present',
   'Absent',
   'Late',
-  'Half Day',
-  'On Leave',
-  'Medical Leave',
-  'School Activity',
+  'Leave',
 ];
 
 class TeacherProfile extends Equatable {

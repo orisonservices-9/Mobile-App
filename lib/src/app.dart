@@ -64,7 +64,7 @@ class OrisonParentApp extends StatelessWidget {
           return MaterialApp(
             // Rebuild every screen when the language changes so tr() picks it up.
             // Also rebuild when the look changes (Settings › Look) so every colour updates.
-            key: ValueKey('${settings.languageCode}-${settings.uiStyle}-${settings.customAccent}-${settings.customGradient}'),
+            key: ValueKey(settings.languageCode),
             title: SchoolBrand.appName,
             debugShowCheckedModeBanner: false,
             theme: buildTheme(invertedDark: dark),

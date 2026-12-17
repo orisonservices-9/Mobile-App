@@ -5968,7 +5968,7 @@ class _NoticeDetailPage extends StatelessWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                             content: Text(
-                                'Attachment will download from the school server.')),
+                                'This file cannot be opened yet. Please ask the school office.')),
                       ),
                       icon: Icon(Icons.download_rounded, color: color),
                     ),
@@ -6022,6 +6022,8 @@ class _LeavePageState extends State<LeavePage> {
 
   DateTimeRange? _range;
   String _leaveType = _leaveTypes.first;
+  String _duration = 'Full Day';
+  bool _sending = false;
   String? _attachmentName;
   final _description = TextEditingController();
 
@@ -6042,7 +6044,12 @@ class _LeavePageState extends State<LeavePage> {
       saveText: 'Use these dates',
     );
     if (value != null && mounted) {
-      setState(() => _range = value);
+      setState(() {
+        _range = value;
+        if (!DateUtils.isSameDay(value.start, value.end)) {
+          _duration = 'Full Day'; // half a day is only for one date
+        }
+      });
     }
   }
 
@@ -6056,7 +6063,7 @@ class _LeavePageState extends State<LeavePage> {
     }
   }
 
-  void _submit(ParentReady ready) {
+  Future<void> _submit(ParentReady ready) async {
     final range = _range;
     if (range == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -6065,17 +6072,30 @@ class _LeavePageState extends State<LeavePage> {
       );
       return;
     }
-    context.read<ParentBloc>().add(LeaveSubmitted(
+    final bloc = context.read<ParentBloc>();
+    final answer = bloc.stream
+        .firstWhere((state) => state is ParentReady && state.message != null);
+    setState(() => _sending = true);
+    bloc.add(LeaveSubmitted(
           studentId: ready.student.id,
           from: range.start,
           to: range.end,
           type: _leaveType,
           description: _description.text.trim(),
           attachmentName: _attachmentName,
+          duration: _duration,
         ));
+    final result = await answer as ParentReady;
+    if (!mounted) return;
+    setState(() => _sending = false);
+    // When the request was refused, keep what the parent typed.
+    if (result.data.leaveRequests.length <= ready.data.leaveRequests.length) {
+      return;
+    }
     setState(() {
       _range = null;
       _leaveType = _leaveTypes.first;
+      _duration = 'Full Day';
       _attachmentName = null;
       _description.clear();
     });
@@ -6126,7 +6146,7 @@ class _LeavePageState extends State<LeavePage> {
                         Text('Apply new leave',
                             style: TextStyle(
                                 fontSize: 17, fontWeight: FontWeight.w900)),
-                        Text('The class teacher will review this request',
+                        Text('The school will review this request',
                             style: TextStyle(
                                 color: Color(0xFF64748B), fontSize: 12)),
                       ]),
@@ -6137,6 +6157,29 @@ class _LeavePageState extends State<LeavePage> {
                   number: '1', label: 'Select dates from calendar'),
               const SizedBox(height: 9),
               _LeaveDateSelector(range: _range, onTap: _pickRange),
+              if (_range != null &&
+                  DateUtils.isSameDay(_range!.start, _range!.end)) ...[
+                const SizedBox(height: 11),
+                DropdownButtonFormField<String>(
+                  initialValue: _duration,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.schedule_rounded),
+                    labelText: 'Full day or half day?',
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'Full Day', child: Text('Full day')),
+                    DropdownMenuItem(
+                        value: 'First Half',
+                        child: Text('First half (morning)')),
+                    DropdownMenuItem(
+                        value: 'Second Half',
+                        child: Text('Second half (afternoon)')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _duration = value);
+                  },
+                ),
+              ],
               const SizedBox(height: 18),
               const _LeaveFieldLabel(number: '2', label: 'Choose leave type'),
               const SizedBox(height: 9),
@@ -6163,7 +6206,7 @@ class _LeavePageState extends State<LeavePage> {
                 maxLines: 4,
                 decoration: const InputDecoration(
                   labelText: 'Description (optional)',
-                  hintText: 'Add any details the class teacher should know',
+                  hintText: 'Add any details the school should know',
                   alignLabelWithHint: true,
                   prefixIcon: Padding(
                     padding: EdgeInsets.only(bottom: 66),
@@ -6182,7 +6225,7 @@ class _LeavePageState extends State<LeavePage> {
                 width: double.infinity,
                 height: 50,
                 child: FilledButton.icon(
-                  onPressed: () => _submit(ready),
+                  onPressed: _sending ? null : () => _submit(ready),
                   style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF3157C8)),
                   icon: const Icon(Icons.send_rounded, size: 18),
@@ -6236,7 +6279,8 @@ class _LeavePageState extends State<LeavePage> {
                 style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
           ]),
           const SizedBox(height: 11),
-          ...requests.map((request) => _LeaveRequestCard(request: request)),
+          ...requests.map((request) => _LeaveRequestCard(
+              request: request, studentId: ready.student.id)),
         ],
       ),
     );
@@ -6510,8 +6554,31 @@ class _LeaveSummaryCard extends StatelessWidget {
 }
 
 class _LeaveRequestCard extends StatelessWidget {
-  const _LeaveRequestCard({required this.request});
+  const _LeaveRequestCard({required this.request, required this.studentId});
   final LeaveRequest request;
+  final String studentId;
+
+  Future<void> _cancel(BuildContext context) async {
+    final bloc = context.read<ParentBloc>();
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Cancel this leave request?'),
+        content: Text('${request.type} · ${request.daysLabel}'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Keep it')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Cancel request')),
+        ],
+      ),
+    );
+    if (yes == true) {
+      bloc.add(LeaveCancelled(studentId: studentId, leaveId: request.id));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -6519,7 +6586,9 @@ class _LeaveRequestCard extends StatelessWidget {
         ? const Color(0xFF07966C)
         : request.status == 'Pending'
             ? const Color(0xFFD57912)
-            : const Color(0xFFD14A45);
+            : request.status == 'Cancelled'
+                ? const Color(0xFF64748B)
+                : const Color(0xFFD14A45);
     return Container(
       margin: const EdgeInsets.only(bottom: 11),
       padding: const EdgeInsets.all(16),
@@ -6539,7 +6608,9 @@ class _LeaveRequestCard extends StatelessWidget {
             child: Icon(
                 request.status == 'Approved'
                     ? Icons.verified_rounded
-                    : Icons.hourglass_top_rounded,
+                    : request.status == 'Pending'
+                        ? Icons.hourglass_top_rounded
+                        : Icons.event_busy_rounded,
                 color: color,
                 size: 20),
           ),
@@ -6574,7 +6645,7 @@ class _LeaveRequestCard extends StatelessWidget {
         Row(children: [
           _LeaveHistoryMeta(
               icon: Icons.calendar_view_day_rounded,
-              text: '${request.days} ${request.days == 1 ? 'day' : 'days'}'),
+              text: request.daysLabel),
           const SizedBox(width: 14),
           _LeaveHistoryMeta(
               icon: Icons.send_outlined,
@@ -6602,6 +6673,25 @@ class _LeaveRequestCard extends StatelessWidget {
                       fontWeight: FontWeight.w700)),
             ),
           ]),
+        ],
+        if (request.reviewNote.isNotEmpty) ...[
+          const SizedBox(height: 9),
+          Text('From the school: ${request.reviewNote}',
+              style: TextStyle(
+                  color: color, fontSize: 12.5, fontWeight: FontWeight.w700)),
+        ],
+        if (request.status == 'Pending') ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => _cancel(context),
+              style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFD14A45)),
+              icon: const Icon(Icons.close_rounded, size: 17),
+              label: const Text('Cancel request'),
+            ),
+          ),
         ],
       ]),
     );

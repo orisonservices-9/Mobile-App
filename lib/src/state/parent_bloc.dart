@@ -37,7 +37,9 @@ class LeaveSubmitted extends ParentEvent {
     required this.type,
     required this.description,
     this.attachmentName,
+    this.duration = 'Full Day',
   });
+  final String duration;
   final String studentId;
   final DateTime from;
   final DateTime to;
@@ -46,7 +48,15 @@ class LeaveSubmitted extends ParentEvent {
   final String? attachmentName;
   @override
   List<Object?> get props =>
-      [studentId, from, to, type, description, attachmentName];
+      [studentId, from, to, type, description, attachmentName, duration];
+}
+
+class LeaveCancelled extends ParentEvent {
+  const LeaveCancelled({required this.studentId, required this.leaveId});
+  final String studentId;
+  final String leaveId;
+  @override
+  List<Object?> get props => [studentId, leaveId];
 }
 
 class FeePaymentRequested extends ParentEvent {
@@ -238,14 +248,24 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
     on<LeaveSubmitted>((event, emit) async {
       final s = state;
       if (s is! ParentReady) return;
-      final request = await repository.applyLeave(
+      final LeaveRequest request;
+      try {
+        request = await repository.applyLeave(
         studentId: event.studentId,
         from: event.from,
         to: event.to,
         type: event.type,
         description: event.description,
         attachmentName: event.attachmentName,
+          duration: event.duration,
       );
+      } on StateError catch (error) {
+        emit(s.copyWith(message: error.message));
+        return;
+      } catch (_) {
+        emit(s.copyWith(message: 'Leave request was not sent. Please try again.'));
+        return;
+      }
       emit(s.copyWith(
         data: ParentSnapshot(
           students: s.data.students,
@@ -263,6 +283,42 @@ class ParentBloc extends Bloc<ParentEvent, ParentState> {
           calendarItems: s.data.calendarItems,
         ),
         message: 'Leave request submitted for school approval',
+      ));
+    });
+    on<LeaveCancelled>((event, emit) async {
+      final s = state;
+      if (s is! ParentReady) return;
+      final LeaveRequest request;
+      try {
+        request = await repository.cancelLeave(
+            studentId: event.studentId, leaveId: event.leaveId);
+      } on StateError catch (error) {
+        emit(s.copyWith(message: error.message));
+        return;
+      } catch (_) {
+        emit(s.copyWith(message: 'Leave was not cancelled. Please try again.'));
+        return;
+      }
+      emit(s.copyWith(
+        data: ParentSnapshot(
+          students: s.data.students,
+          attendance: s.data.attendance,
+          grades: s.data.grades,
+          fees: s.data.fees,
+          homework: s.data.homework,
+          leaveRequests: [
+            for (final item in s.data.leaveRequests)
+              item.id == request.id ? request : item
+          ],
+          helpRequests: s.data.helpRequests,
+          notices: s.data.notices,
+          profile: s.data.profile,
+          consents: s.data.consents,
+          pickupPeople: s.data.pickupPeople,
+          conversations: s.data.conversations,
+          calendarItems: s.data.calendarItems,
+        ),
+        message: 'Leave request cancelled',
       ));
     });
     on<FeePaymentRequested>((event, emit) async {

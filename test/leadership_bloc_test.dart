@@ -12,7 +12,7 @@ void main() {
         isA<LeadershipLoading>(),
         isA<LeadershipReady>()
             .having((state) => state.data.schoolHealth, 'health', 86)
-            .having((state) => state.data.pendingApprovals, 'approvals', 6)
+            .having((state) => state.data.pendingApprovals, 'approvals', 8)
             .having((state) => state.data.branches.length, 'branches', 3)
             .having((state) => state.data.criticalParentTickets,
                 'service escalations', 2)
@@ -37,7 +37,7 @@ void main() {
       ready.data.approvals.firstWhere((item) => item.id == 'APR-001').status,
       'Approved',
     );
-    expect(ready.data.pendingApprovals, 5);
+    expect(ready.data.pendingApprovals, 7);
     await bloc.close();
   });
 
@@ -53,7 +53,7 @@ void main() {
       ready.data.approvals.firstWhere((item) => item.id == 'APR-002').status,
       'Needs changes',
     );
-    expect(ready.data.pendingApprovals, 5);
+    expect(ready.data.pendingApprovals, 7);
     await bloc.close();
   });
 

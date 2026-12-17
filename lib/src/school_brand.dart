@@ -8,7 +8,7 @@ abstract final class SchoolBrand {
   static const campus = 'Main Campus';
   /// Follows the chosen look (Settings › Look); classic is Orison indigo.
   static Color get primary => AppLook.primary;
-  static Color get teacherAccent => AppLook.isClassic ? const Color(0xFF6366F1) : AppLook.primary;
+  static Color get teacherAccent => const Color(0xFF6366F1);
 
   // Set this to a bundled school-logo asset for each white-label release.
   static const String? logoAsset = null;

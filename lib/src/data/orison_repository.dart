@@ -4,6 +4,8 @@ import '../models/app_session.dart';
 import '../models/teacher_models.dart';
 import '../models/leadership_models.dart';
 import '../models/connected_models.dart';
+import '../models/saved_record.dart';
+import '../services/device_store.dart';
 
 abstract class OrisonRepository {
   Future<AppSession?> authenticateWithOtp(String mobile, String otp);
@@ -37,7 +39,12 @@ abstract class OrisonRepository {
     required String type,
     required String description,
     String? attachmentName,
+    String duration = 'Full Day',
   });
+
+  /// A parent can cancel only a request that is still waiting.
+  Future<LeaveRequest> cancelLeave(
+      {required String studentId, required String leaveId});
   Future<void> initiateFeePayment(String feeId);
   Future<Map<String, Object>> createRazorpayOrder({
     required String feeId,
@@ -82,7 +89,26 @@ abstract class OrisonRepository {
 
   // ---- Cross-role workflows: one role creates, another acts ----
   Future<List<LeaveRequest>> loadStudentLeaveRequests();
-  Future<LeaveRequest> decideStudentLeave(String leaveId, String decision);
+  /// A rejection must say why ([note]); the server refuses it otherwise.
+  Future<LeaveRequest> decideStudentLeave(String leaveId, String decision,
+      {String note = ''});
+
+  /// Students of a class whose leave is approved for this date.
+  Future<Set<String>> loadStudentsOnApprovedLeave(
+      String classId, DateTime date);
+
+  /// Marks sheets. Saving a submitted sheet again is refused.
+  Future<MarksSheet?> loadMarksSheet(
+      String classId, String assessment, String subject);
+  Future<MarksSheet> saveMarksSheet(MarksSheet sheet);
+
+  /// Notes and follow-ups written by staff, newest first.
+  Future<List<SavedRecord>> loadSavedRecords(String area);
+  Future<SavedRecord> saveRecord(
+      {required String area,
+      required String title,
+      required String details,
+      String status = 'Saved'});
   Future<List<HelpRequest>> loadHelpDeskInbox();
   Future<HelpRequest> replyToHelpRequest(String requestId, String reply);
   Future<List<AuthorizedPickupPerson>> loadAuthorizedPickups();
@@ -95,7 +121,11 @@ abstract class OrisonRepository {
   Future<DiaryEntry> postClassDiary(
       {required String subject,
       required String text,
-      required String postedBy});
+      required String postedBy,
+      String? classLabel,
+      DateTime? forDate,
+      String homework = '',
+      String parentNote = ''});
   Future<List<PtmSlot>> loadPtmSlots();
   Future<PtmSlot> createPtmSlot(
       {required DateTime start,
@@ -142,6 +172,19 @@ abstract class OrisonRepository {
       required DateTime paidOn,
       required String fileName});
   Future<List<PaymentProof>> loadPaymentProofs();
+
+  // Staff self-service (Teacher app): pay, own biometric attendance, requests to the Director.
+  Future<List<Payslip>> loadMyPayslips(String staffName);
+  Future<List<SalaryAdvance>> loadMyAdvances(String staffName);
+  Future<SalaryAdvance> requestSalaryAdvance(
+      {required String staffName, required double amount, required int months, required String reason});
+  Future<List<PunchDay>> loadMyPunches(String staffName);
+  Future<List<StaffRequest>> loadMyRequests(String staffName);
+  Future<StaffRequest> raiseStaffRequest(
+      {required String staffName, required String type, required String title, required String details, double? amount});
+
+  // Parent: arrived / left school alerts from the school's biometric device.
+  Future<List<GateEvent>> loadGateEvents();
 }
 
 class DemoOrisonRepository implements OrisonRepository {
@@ -223,10 +266,20 @@ class DemoOrisonRepository implements OrisonRepository {
       id: 'DIARY-1',
       classLabel: _classLabel,
       subject: 'Physics',
-      text:
-          'Completed Laws of Motion. Revise numericals 1–10 from the textbook for Friday\'s class test.',
+      text: 'Completed Laws of Motion: Newton\'s second law with worked examples.',
+      homework: 'Revise numericals 1–10 from the textbook.',
+      parentNote: 'Class test on Friday. Please make sure the textbook comes to school.',
       postedBy: 'Dr. Anita Rao',
       postedAt: DateTime.now().subtract(const Duration(days: 1)),
+    ),
+    DiaryEntry(
+      id: 'DIARY-0',
+      classLabel: _classLabel,
+      subject: 'English',
+      text: 'Read the poem "The Road Not Taken" and discussed its meaning.',
+      homework: 'Learn the first two stanzas by heart.',
+      postedBy: 'Mr. Rahul Menon',
+      postedAt: DateTime.now().subtract(const Duration(days: 2)),
     ),
   ];
   final List<PtmSlot> _ptmSlots = [
@@ -374,7 +427,7 @@ class DemoOrisonRepository implements OrisonRepository {
   @override
   Future<LeadershipSnapshot> loadLeadershipHome(String userId) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
-    return const LeadershipSnapshot(
+    const base = LeadershipSnapshot(
       profile: LeadershipProfile(
         id: 'DIR-001',
         name: 'Dr. Rajesh Varma',
@@ -443,7 +496,7 @@ class DemoOrisonRepository implements OrisonRepository {
       admissionConversion: 69.2,
       academicRiskStudents: 24,
       transportOnTime: 91.7,
-      pendingApprovals: 6,
+      pendingApprovals: 8, // the same as the waiting requests in the list below
       alerts: [
         LeadershipAlert(
           id: 'ALERT-ACA-01',
@@ -853,16 +906,19 @@ class DemoOrisonRepository implements OrisonRepository {
         ),
       ],
     );
+    return base.withExtraApprovals(_raisedAsApprovals());
   }
 
   @override
   Future<bool> decideLeadershipApproval(
       String approvalId, String decision) async {
     await Future<void>.delayed(const Duration(milliseconds: 450));
-    return approvalId.isNotEmpty &&
+    final ok = approvalId.isNotEmpty &&
         (decision == 'Approved' ||
             decision == 'Rejected' ||
             decision == 'Needs changes');
+    if (ok) _decideStaffRequest(approvalId, decision);
+    return ok;
   }
 
   @override
@@ -1268,12 +1324,19 @@ class DemoOrisonRepository implements OrisonRepository {
     final current = DateTime(today.year, today.month, today.day);
     final validStatuses =
         statuses.values.every((status) => kAttendanceStatuses.contains(status));
+    // Like the server: Leave needs an approved request.
+    final approved = await loadStudentsOnApprovedLeave(classId, date);
+    final onLeaveOnly = statuses.entries
+        .every((e) => e.value != 'Leave' || approved.contains(e.key));
     final saved = classId == 'class-11-b-physics' &&
         !selected.isAfter(current) &&
         statuses.isNotEmpty &&
-        validStatuses;
+        validStatuses &&
+        onLeaveOnly;
     final childStatus = statuses[_parentChildId];
-    if (saved && childStatus != null && childStatus != 'Present') {
+    if (saved &&
+        childStatus != null &&
+        (childStatus == 'Absent' || childStatus == 'Late')) {
       _pushParentNotice(
         'Attendance: $_parentChildName marked $childStatus',
         '$_parentChildName was marked "$childStatus" in $_classLabel on ${selected.day}/${selected.month}/${selected.year}. '
@@ -1473,6 +1536,16 @@ class DemoOrisonRepository implements OrisonRepository {
         for (final notice in _liveNotices)
           notice.copyWith(unread: !_readNoticeIds.contains(notice.id)),
         Notice(
+          id: 'notice-gate-today',
+          title: 'Vihaan arrived at school · 8:14 AM',
+          body: 'Recorded by the biometric device at the main gate. You will get another alert when he leaves.',
+          time: DateUtils.dateOnly(DateTime.now()).add(const Duration(hours: 8, minutes: 14)),
+          category: 'Attendance',
+          priority: 'Normal',
+          issuer: 'School gate',
+          unread: !_readNoticeIds.contains('notice-gate-today'),
+        ),
+        Notice(
           id: 'notice-ptm',
           title: 'Parent–Teacher Meeting this Saturday',
           body:
@@ -1596,8 +1669,23 @@ class DemoOrisonRepository implements OrisonRepository {
     required String type,
     required String description,
     String? attachmentName,
+    String duration = 'Full Day',
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
+    // The same checks as the server.
+    if (to.isBefore(from)) {
+      throw StateError('The end date cannot be before the start date.');
+    }
+    if (duration != 'Full Day' && !DateUtils.isSameDay(from, to)) {
+      throw StateError('Half-day leave must be for one date.');
+    }
+    final overlaps = _leaveRequests.any((item) =>
+        (item.status == 'Pending' || item.status == 'Approved') &&
+        !item.from.isAfter(to) &&
+        !item.to.isBefore(from));
+    if (overlaps) {
+      throw StateError('You already have a leave request for these dates.');
+    }
     final request = LeaveRequest(
       id: 'leave-${DateTime.now().millisecondsSinceEpoch}',
       type: type,
@@ -1607,9 +1695,24 @@ class DemoOrisonRepository implements OrisonRepository {
       status: 'Pending',
       appliedOn: DateTime.now(),
       attachmentName: attachmentName,
+      duration: duration,
     );
     _leaveRequests.insert(0, request);
     return request;
+  }
+
+  @override
+  Future<LeaveRequest> cancelLeave(
+      {required String studentId, required String leaveId}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final index = _leaveRequests.indexWhere((item) => item.id == leaveId);
+    if (index < 0) throw StateError('Leave request not found.');
+    if (_leaveRequests[index].status != 'Pending') {
+      throw StateError(
+          'Only a waiting request can be cancelled. Please contact the school office.');
+    }
+    return _leaveRequests[index] =
+        _leaveRequests[index].copyWith(status: 'Cancelled');
   }
 
   @override
@@ -1773,31 +1876,98 @@ class DemoOrisonRepository implements OrisonRepository {
   }
 
   @override
-  Future<LeaveRequest> decideStudentLeave(
-      String leaveId, String decision) async {
+  Future<LeaveRequest> decideStudentLeave(String leaveId, String decision,
+      {String note = ''}) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (decision == 'Rejected' && note.trim().isEmpty) {
+      throw StateError('Write why the leave is rejected.');
+    }
     final index = _leaveRequests.indexWhere((item) => item.id == leaveId);
     if (index < 0) throw StateError('Leave request not found');
     final old = _leaveRequests[index];
-    final updated = LeaveRequest(
-      id: old.id,
-      type: old.type,
-      from: old.from,
-      to: old.to,
-      description: old.description,
-      status: decision,
-      appliedOn: old.appliedOn,
-      attachmentName: old.attachmentName,
-    );
+    if (old.status != 'Pending') {
+      throw StateError('This request is already ${old.status.toLowerCase()}.');
+    }
+    final updated = old.copyWith(status: decision, reviewNote: note.trim());
     _leaveRequests[index] = updated;
     _pushParentNotice(
       'Leave request $decision',
       'Your ${old.type.toLowerCase()} request for $_parentChildName '
-          '(${old.from.day}/${old.from.month} – ${old.to.day}/${old.to.month}) was ${decision.toLowerCase()} by the class teacher.',
+          '(${old.from.day}/${old.from.month} – ${old.to.day}/${old.to.month}) was ${decision.toLowerCase()} by the school.${note.trim().isEmpty ? '' : ' Reason: ${note.trim()}'}',
       category: 'Leave',
       issuer: 'Class Teacher',
     );
     return updated;
+  }
+
+  @override
+  Future<Set<String>> loadStudentsOnApprovedLeave(
+      String classId, DateTime date) async {
+    final day = DateUtils.dateOnly(date);
+    // Half-day leave does not make the whole day Leave.
+    final onLeave = classId == 'class-11-b-physics' &&
+        _leaveRequests.any((item) =>
+            item.status == 'Approved' &&
+            !item.isHalfDay &&
+            !DateUtils.dateOnly(item.from).isAfter(day) &&
+            !DateUtils.dateOnly(item.to).isBefore(day));
+    return onLeave ? {_parentChildId} : {};
+  }
+
+  static const _marksKey = 'marks_sheets';
+  static const _recordsKey = 'saved_records';
+
+  @override
+  Future<MarksSheet?> loadMarksSheet(
+      String classId, String assessment, String subject) async {
+    final key = '$classId|$assessment|$subject';
+    for (final row in await DeviceStore.read(_marksKey)) {
+      final sheet = MarksSheet.fromJson(row);
+      if (sheet.key == key) return sheet;
+    }
+    return null;
+  }
+
+  @override
+  Future<MarksSheet> saveMarksSheet(MarksSheet sheet) async {
+    final sheets = [
+      for (final row in await DeviceStore.read(_marksKey))
+        MarksSheet.fromJson(row)
+    ];
+    if (sheets.any((item) => item.key == sheet.key && item.submitted)) {
+      throw StateError('This marks sheet is already submitted.');
+    }
+    final saved = sheet.copyWith(savedAt: DateTime.now());
+    await DeviceStore.write(_marksKey, [
+      saved.toJson(),
+      for (final item in sheets)
+        if (item.key != sheet.key) item.toJson(),
+    ]);
+    return saved;
+  }
+
+  @override
+  Future<List<SavedRecord>> loadSavedRecords(String area) async => [
+        for (final row in await DeviceStore.read(_recordsKey))
+          if (row['area'] == area) SavedRecord.fromJson(row)
+      ];
+
+  @override
+  Future<SavedRecord> saveRecord(
+      {required String area,
+      required String title,
+      required String details,
+      String status = 'Saved'}) async {
+    final record = SavedRecord(
+        id: 'REC-${DateTime.now().microsecondsSinceEpoch}',
+        area: area,
+        title: title.trim(),
+        details: details.trim(),
+        savedAt: DateTime.now(),
+        status: status);
+    await DeviceStore.write(
+        _recordsKey, [record.toJson(), ...await DeviceStore.read(_recordsKey)]);
+    return record;
   }
 
   @override
@@ -1887,17 +2057,30 @@ class DemoOrisonRepository implements OrisonRepository {
   Future<DiaryEntry> postClassDiary(
       {required String subject,
       required String text,
-      required String postedBy}) async {
+      required String postedBy,
+      String? classLabel,
+      DateTime? forDate,
+      String homework = '',
+      String parentNote = ''}) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final entry = DiaryEntry(
       id: 'DIARY-${DateTime.now().millisecondsSinceEpoch}',
-      classLabel: _classLabel,
+      classLabel: classLabel ?? _classLabel,
       subject: subject,
       text: text,
       postedBy: postedBy,
       postedAt: DateTime.now(),
+      forDate: forDate,
+      homework: homework,
+      parentNote: parentNote,
     );
     _diary.insert(0, entry);
+    _diary.sort((a, b) => b.day.compareTo(a.day));
+    if (entry.classLabel == _classLabel) {
+      _pushParentNotice('Class diary · ${entry.subject}',
+          '${entry.text}${entry.homework.isNotEmpty ? ' At home: ${entry.homework}' : ''}',
+          category: 'Academics');
+    }
     return entry;
   }
 
@@ -2161,5 +2344,213 @@ class DemoOrisonRepository implements OrisonRepository {
   Future<List<PaymentProof>> loadPaymentProofs() async {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     return List<PaymentProof>.unmodifiable(_paymentProofs);
+  }
+
+  /* ---------------------- Staff self-service (Teacher app) ---------------------- */
+
+  static DateTime _monthStart(int back) {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month - back, 1);
+  }
+
+  final List<SalaryAdvance> _advances = [
+    SalaryAdvance(
+        id: 'ADV-0921',
+        amount: 20000,
+        months: 10,
+        reason: 'Medical expenses for a family member',
+        requestedOn: DateTime(DateTime.now().year, DateTime.now().month - 3, 4),
+        status: 'Active',
+        recovered: 6000),
+  ];
+
+  final List<StaffRequest> _staffRequests = [
+    StaffRequest(
+        id: 'REQ-T-0412',
+        type: 'Purchase / supplies',
+        title: 'Physics lab: 6 new spring balances',
+        details: 'Two of the existing spring balances are broken and the Class 11 practicals start next week.',
+        raisedBy: 'Dr. Anita Rao',
+        raisedOn: DateTime.now().subtract(const Duration(days: 9)),
+        status: 'Approved',
+        amount: 2400,
+        decisionNote: 'Approved. Collect from the stock room on Monday.',
+        decidedOn: DateTime.now().subtract(const Duration(days: 7))),
+  ];
+
+  @override
+  Future<List<Payslip>> loadMyPayslips(String staffName) async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    Payslip slip(int back, {double lopDays = 0}) {
+      final month = _monthStart(back);
+      final days = DateUtils.getDaysInMonth(month.year, month.month);
+      const basic = 48000.0, hra = 19200.0, da = 9600.0, special = 6000.0;
+      final gross = basic + hra + da + special;
+      final lop = (gross / days * lopDays).roundToDouble();
+      return Payslip(
+        id: 'PS-${month.year}-${month.month.toString().padLeft(2, '0')}',
+        month: month,
+        earnings: const [
+          PayLine('Basic', basic),
+          PayLine('House rent allowance (HRA)', hra),
+          PayLine('Dearness allowance (DA)', da),
+          PayLine('Special allowance', special),
+        ],
+        deductions: [
+          const PayLine('Provident fund (PF, 12%)', 1800),
+          const PayLine('Professional tax (PT)', 200),
+          const PayLine('Income tax (TDS)', 3500),
+          if (back <= 3) const PayLine('Salary advance recovery', 2000),
+          if (lop > 0) PayLine('Loss of pay (${lopDays.toStringAsFixed(lopDays % 1 == 0 ? 0 : 1)} day)', lop),
+        ],
+        workingDays: days,
+        paidDays: days - lopDays,
+        status: 'Paid',
+        paidOn: DateTime(month.year, month.month + 1, 1),
+        bankRef: 'NEFT · SBIN0002${(month.month * 37) % 1000}',
+      );
+    }
+    return [slip(1), slip(2, lopDays: 1), slip(3), slip(4)];
+  }
+
+  @override
+  Future<List<SalaryAdvance>> loadMyAdvances(String staffName) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    return List<SalaryAdvance>.unmodifiable(_advances);
+  }
+
+  @override
+  Future<SalaryAdvance> requestSalaryAdvance(
+      {required String staffName, required double amount, required int months, required String reason}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final id = 'ADV-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final advance = SalaryAdvance(
+        id: id, amount: amount, months: months, reason: reason, requestedOn: DateTime.now(), status: 'Pending');
+    _advances.insert(0, advance);
+    // The Director decides it in Approvals, like every other staff request.
+    _staffRequests.insert(
+        0,
+        StaffRequest(
+            id: id,
+            type: 'Salary advance',
+            title: 'Salary advance of ₹${amount.toStringAsFixed(0)} over $months months',
+            details: reason,
+            raisedBy: staffName,
+            raisedOn: DateTime.now(),
+            status: 'Pending',
+            amount: amount));
+    return advance;
+  }
+
+  @override
+  Future<List<PunchDay>> loadMyPunches(String staffName) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final today = DateUtils.dateOnly(DateTime.now());
+    final days = <PunchDay>[];
+    // Shift 8:30 AM, 10 minutes grace; device at the main gate.
+    const ins = [8, 22, 12, 47, 25, 18, 0, 29, 51, 15, 20, 27, 10, 24];
+    const outs = [52, 40, 35, 61, 45, 30, 0, 38, 44, 50, 33, 41, 36, 47];
+    for (var i = 0; i < 14; i++) {
+      final d = today.subtract(Duration(days: i));
+      if (d.weekday == DateTime.sunday) {
+        days.add(PunchDay(date: d, status: 'Holiday'));
+        continue;
+      }
+      if (i == 6) {
+        days.add(PunchDay(date: d, status: 'On leave'));
+        continue;
+      }
+      final inAt = d.add(Duration(hours: 8, minutes: ins[i]));
+      final late = ins[i] - 30 > 10 ? ins[i] - 30 : 0;
+      days.add(PunchDay(
+        date: d,
+        status: i == 0 ? (late > 0 ? 'Late' : 'In school') : (late > 0 ? 'Late' : 'On time'),
+        inTime: inAt,
+        outTime: i == 0 ? null : d.add(Duration(hours: 15, minutes: outs[i])),
+        lateMinutes: late,
+      ));
+    }
+    return days;
+  }
+
+  @override
+  Future<List<StaffRequest>> loadMyRequests(String staffName) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    return List<StaffRequest>.unmodifiable(_staffRequests);
+  }
+
+  @override
+  Future<StaffRequest> raiseStaffRequest(
+      {required String staffName, required String type, required String title, required String details, double? amount}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final request = StaffRequest(
+        id: 'REQ-T-${DateTime.now().millisecondsSinceEpoch % 100000}',
+        type: type,
+        title: title,
+        details: details,
+        raisedBy: staffName,
+        raisedOn: DateTime.now(),
+        status: 'Pending',
+        amount: amount);
+    _staffRequests.insert(0, request);
+    return request;
+  }
+
+  /// Pending teacher requests, shown at the top of Director > Approvals.
+  List<LeadershipApproval> _raisedAsApprovals() => [
+        for (final r in _staffRequests.where((r) => r.status == 'Pending'))
+          LeadershipApproval(
+            id: r.id,
+            type: r.type,
+            title: r.title,
+            subtitle: 'Raised in the Teacher app',
+            submittedBy: '${r.raisedBy} · Teacher',
+            timeLabel: 'Just now',
+            status: 'Pending',
+            amount: r.amount,
+            risk: (r.amount ?? 0) >= 25000 ? 'High' : 'Low',
+            reason: r.details,
+            impact: r.amount == null ? 'No cost' : '₹${r.amount!.toStringAsFixed(0)}',
+            policyTrigger: 'Staff request · Director approval',
+            dueLabel: 'Decision due in 2 days',
+            requiresReauthentication: false,
+          ),
+      ];
+
+  void _decideStaffRequest(String id, String decision) {
+    final i = _staffRequests.indexWhere((r) => r.id == id);
+    if (i < 0) return;
+    final note = switch (decision) {
+      'Approved' => 'Approved by the Principal.',
+      'Rejected' => 'Not approved this time. Please speak to the Principal for details.',
+      _ => 'The Principal asked for more details. Edit and raise it again.',
+    };
+    _staffRequests[i] = _staffRequests[i].copyWith(status: decision, decisionNote: note, decidedOn: DateTime.now());
+    final a = _advances.indexWhere((x) => x.id == id);
+    if (a >= 0) {
+      _advances[a] = _advances[a].copyWith(
+          status: decision == 'Approved' ? 'Active' : decision == 'Rejected' ? 'Rejected' : 'Pending', note: note);
+    }
+  }
+
+  /* -------------- Parent: arrived / left school (biometric device) -------------- */
+
+  @override
+  Future<List<GateEvent>> loadGateEvents() async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final today = DateUtils.dateOnly(DateTime.now());
+    final events = <GateEvent>[];
+    for (var i = 0; i < 6; i++) {
+      final d = today.subtract(Duration(days: i));
+      if (d.weekday == DateTime.sunday) continue;
+      final late = i == 2;
+      events.add(GateEvent(
+          studentName: 'Vihaan Reddy',
+          kind: late ? 'Late' : 'Arrived',
+          time: d.add(Duration(hours: 8, minutes: late ? 52 : 14 + i))));
+      if (i > 0) events.add(GateEvent(studentName: 'Vihaan Reddy', kind: 'Left', time: d.add(Duration(hours: 15, minutes: 41 + i))));
+    }
+    events.sort((a, b) => b.time.compareTo(a.time));
+    return events;
   }
 }

@@ -23,6 +23,10 @@ String _code() {
 const Map<String, (String, String)> _strings = {
   // Greetings and logout
   'App look': ('యాప్ రూపం', 'ऐप का रूप'),
+  'My pay': ('నా జీతం', 'मेरा वेतन'),
+  'My attendance': ('నా హాజరు', 'मेरी उपस्थिति'),
+  'Arrival alerts': ('రాక హెచ్చరికలు', 'आगमन सूचनाएँ'),
+  'Arrived & left school': ('పాఠశాలకు రాక & వెళ్ళడం', 'स्कूल आना और जाना'),
   'Minimal': ('మినిమల్', 'मिनिमल'),
   'Classic': ('క్లాసిక్', 'क्लासिक'),
   'Custom': ('కస్టమ్', 'कस्टम'),

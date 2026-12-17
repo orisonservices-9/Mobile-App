@@ -23,15 +23,18 @@ class OfflineBanner extends StatelessWidget {
         child: SafeArea(
           child: ListenableBuilder(
             listenable: Listenable.merge(
-                [service.online, service.pending, service.lastSynced]),
+                [service.online, service.pending, service.lastSynced, service.refused]),
             builder: (context, _) {
               final synced = service.lastSynced.value;
               final justSynced = synced != null &&
                   DateTime.now().difference(synced).inSeconds < 6;
-              if (service.online.value && !justSynced) {
+              final offline = !service.online.value;
+              if (!offline && service.refused.value > 0) {
+                return _RefusedBar(count: service.refused.value);
+              }
+              if (!offline && !justSynced) {
                 return const SizedBox.shrink();
               }
-              final offline = !service.online.value;
               final waiting = service.pending.value;
               return Material(
                 color:
@@ -67,4 +70,48 @@ class OfflineBanner extends StatelessWidget {
       ),
     ]);
   }
+}
+
+/// Tells the teacher that saved attendance was not accepted. Closing it hides it until the app is opened again;
+/// the attendance stays on the phone.
+class _RefusedBar extends StatefulWidget {
+  const _RefusedBar({required this.count});
+  final int count;
+
+  @override
+  State<_RefusedBar> createState() => _RefusedBarState();
+}
+
+class _RefusedBarState extends State<_RefusedBar> {
+  bool closed = false;
+
+  @override
+  Widget build(BuildContext context) => closed
+      ? const SizedBox.shrink()
+      : Material(
+          color: const Color(0xFFB42318),
+          borderRadius: BorderRadius.circular(14),
+          elevation: 6,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 14, top: 6, bottom: 6),
+            child: Row(children: [
+              const Icon(Icons.error_outline_rounded,
+                  color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${widget.count} attendance ${widget.count == 1 ? 'register was' : 'registers were'} not accepted by the school. Open Attendance, choose that date and submit again.',
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 13, height: 1.3),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                onPressed: () => setState(() => closed = true),
+                icon: const Icon(Icons.close_rounded,
+                    color: Colors.white, size: 18),
+              ),
+            ]),
+          ),
+        );
 }

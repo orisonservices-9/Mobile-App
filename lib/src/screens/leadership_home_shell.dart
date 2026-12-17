@@ -12,10 +12,12 @@ import 'package:printing/printing.dart';
 
 import '../models/leadership_models.dart';
 import '../school_brand.dart';
+import '../services/leadership_report.dart';
 import '../state/auth_bloc.dart';
 import '../state/leadership_bloc.dart';
 import 'director_control_pages.dart';
 import '../widgets/app_preferences_section.dart';
+import '../widgets/saved_records.dart';
 
 const _midnight = Color(0xFF101A35);
 const _royal = Color(0xFF3157C8);
@@ -959,10 +961,8 @@ class LeadershipAcademicsPage extends StatelessWidget {
             actions: [
               IconButton(
                   tooltip: 'Academic report',
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content:
-                              Text('Academic leadership report prepared'))),
+                  onPressed: () => shareLeadershipReport(
+                      context, 'Academic performance report', data),
                   icon: const Icon(Icons.ios_share_rounded)),
             ],
           ),
@@ -2378,7 +2378,7 @@ class LeadershipMorePage extends StatelessWidget {
           'Executive reports',
           'Exports & schedules',
           const Color(0xFF087E8B),
-          const DirectorReportsGovernancePage()),
+          DirectorReportsGovernancePage(data: data)),
       const _LeadershipService(Icons.payments_rounded, 'Payroll oversight',
           'Variance & exceptions', Color(0xFF7B5BC7), LeadershipPayrollPage()),
       const _LeadershipService(
@@ -3850,7 +3850,6 @@ class LeadershipStaffPage extends StatelessWidget {
                 vacancy: '2 vacancies',
                 solution:
                     'Prioritise Mathematics and Science hiring. Use approved substitute teachers until appointments are completed.',
-                actionLabel: 'Review hiring plan',
                 color: _royal),
             const _StaffRow(
                 department: 'Administration',
@@ -3858,7 +3857,6 @@ class LeadershipStaffPage extends StatelessWidget {
                 vacancy: '1 vacancy',
                 solution:
                     'Assign a trained front-office backup and begin recruitment for the vacant role this week.',
-                actionLabel: 'Assign HR action',
                 color: _green),
             const _StaffRow(
                 department: 'Operations & support',
@@ -3866,7 +3864,6 @@ class LeadershipStaffPage extends StatelessWidget {
                 vacancy: '1 vacancy',
                 solution:
                     'Use the approved temporary staff roster while HR shortlists permanent candidates.',
-                actionLabel: 'Open staffing plan',
                 color: Color(0xFFE89718)),
             const SizedBox(height: 12),
             _StaffSolutionCard(
@@ -3876,13 +3873,9 @@ class LeadershipStaffPage extends StatelessWidget {
                   'Two faculty leave requests overlap during the first three periods. Timetable adjustment is pending.',
               solution:
                   'Move the available subject teacher to Periods 1–3 and use the free-period teacher for the remaining class. Notify both teachers before 4:00 PM today.',
-              actionLabel: 'Approve timetable adjustment',
-              onAction: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                    content: Text(
-                        'Timetable adjustment sent to the academic coordinator for confirmation.')),
-              ),
+              about: 'Tomorrow’s substitution',
             ),
+            const SavedRecordsSection(area: 'director_staff'),
           ],
         ),
       );
@@ -3894,14 +3887,12 @@ class _StaffRow extends StatelessWidget {
     required this.present,
     required this.vacancy,
     required this.solution,
-    required this.actionLabel,
     required this.color,
   });
   final String department;
   final String present;
   final String vacancy;
   final String solution;
-  final String actionLabel;
   final Color color;
   @override
   Widget build(BuildContext context) => Container(
@@ -3943,13 +3934,7 @@ class _StaffRow extends StatelessWidget {
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('$actionLabel opened for $department.')),
-              ),
-              icon: const Icon(Icons.arrow_forward_rounded, size: 15),
-              label: Text(actionLabel),
-            ),
+            child: NoteButton(area: 'director_staff', about: department),
           ),
         ]),
       );
@@ -3961,16 +3946,14 @@ class _StaffSolutionCard extends StatelessWidget {
     required this.title,
     required this.problem,
     required this.solution,
-    required this.actionLabel,
-    required this.onAction,
+    required this.about,
   });
 
   final IconData icon;
   final String title;
   final String problem;
   final String solution;
-  final String actionLabel;
-  final VoidCallback onAction;
+  final String about;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -4023,11 +4006,12 @@ class _StaffSolutionCard extends StatelessWidget {
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: onAction,
-              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-              label: Text(actionLabel),
-            ),
+            child: NoteButton(
+                area: 'director_staff',
+                about: about,
+                label: 'Write my decision',
+                status: 'Decided',
+                filled: true),
           ),
         ]),
       );
@@ -4361,7 +4345,7 @@ void _openLiveBusTracking(BuildContext context, _LiveBusRoute route) =>
               const Positioned(
                   right: 12,
                   bottom: 10,
-                  child: Text('GPS updated just now',
+                  child: Text('Sample map',
                       style: TextStyle(fontSize: 11, color: _muted))),
             ]),
           ),
@@ -4383,13 +4367,8 @@ void _openLiveBusTracking(BuildContext context, _LiveBusRoute route) =>
           const SizedBox(height: 8),
           SizedBox(
               width: double.infinity,
-              child: OutlinedButton.icon(
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text(
-                              'Calling transport desk for ${route.route}.'))),
-                  icon: const Icon(Icons.call_rounded),
-                  label: const Text('Contact transport desk'))),
+              child: NoteButton(
+                  area: 'director_transport', about: route.route)),
         ]),
       ),
     );
@@ -4582,42 +4561,51 @@ class LeadershipReportsPage extends StatelessWidget {
             _PageHero(
                 eyebrow: 'BOARD-READY INFORMATION',
                 title: tr('Reports & exports'),
-                subtitle: 'Verified summaries generated from the school ERP.',
+                subtitle: 'Tap the arrow to share a report as a PDF.',
                 icon: Icons.analytics_rounded),
             const SizedBox(height: 16),
-            const _ReportRow(
+            _ReportRow(
+                data: data,
                 icon: Icons.health_and_safety_rounded,
                 title: 'Daily school health brief',
                 subtitle: 'Attendance, risks, finance and operations'),
-            const _ReportRow(
+            _ReportRow(
+                data: data,
                 icon: Icons.school_rounded,
                 title: 'Academic performance report',
                 subtitle: 'Grades, subjects, trends and interventions'),
-            const _ReportRow(
+            _ReportRow(
+                data: data,
                 icon: Icons.account_balance_wallet_rounded,
                 title: 'Fee collection report',
                 subtitle: 'Collection, aging and outstanding accounts'),
-            const _ReportRow(
+            _ReportRow(
+                data: data,
                 icon: Icons.person_add_alt_1_rounded,
                 title: 'Admission conversion report',
                 subtitle: 'Funnel, counsellors and pending follow-ups'),
-            const _ReportRow(
+            _ReportRow(
+                data: data,
                 icon: Icons.badge_rounded,
                 title: 'Staff attendance & leave',
                 subtitle: 'Presence, substitutions and department load'),
-            const _ReportRow(
+            _ReportRow(
+                data: data,
                 icon: Icons.account_tree_rounded,
                 title: 'Branch performance pack',
                 subtitle: 'Health, attendance, finance and risk comparison'),
-            const _ReportRow(
+            _ReportRow(
+                data: data,
                 icon: Icons.directions_bus_rounded,
                 title: 'Transport safety report',
                 subtitle: 'Route punctuality, incidents and compliance'),
-            const _ReportRow(
+            _ReportRow(
+                data: data,
                 icon: Icons.support_agent_rounded,
                 title: 'Parent service & SLA report',
                 subtitle: 'Concerns, ownership, response and resolution'),
-            const _ReportRow(
+            _ReportRow(
+                data: data,
                 icon: Icons.history_rounded,
                 title: 'Leadership decision audit',
                 subtitle: 'Approvals, rejections, notes and delegated actions'),
@@ -4628,7 +4616,11 @@ class LeadershipReportsPage extends StatelessWidget {
 
 class _ReportRow extends StatelessWidget {
   const _ReportRow(
-      {required this.icon, required this.title, required this.subtitle});
+      {required this.data,
+      required this.icon,
+      required this.title,
+      required this.subtitle});
+  final LeadershipSnapshot data;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -4645,8 +4637,8 @@ class _ReportRow extends StatelessWidget {
           subtitle: Text(subtitle,
               style: const TextStyle(fontSize: 11.5, color: _muted)),
           trailing: IconButton(
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('$title prepared for download'))),
+              tooltip: 'Share as PDF',
+              onPressed: () => shareLeadershipReport(context, title, data),
               icon: const Icon(Icons.download_rounded)),
         ),
       );
@@ -4773,7 +4765,6 @@ class LeadershipPayrollPage extends StatelessWidget {
             updated: 'Updated today, 10:18 AM',
             status: 'Action needed',
             color: SchoolBrand.primary,
-            action: 'Review employees',
           ),
           _OperationalRecord(
             title: 'Overtime variance above threshold',
@@ -4782,7 +4773,6 @@ class LeadershipPayrollPage extends StatelessWidget {
             updated: 'Updated today, 09:42 AM',
             status: 'Verify',
             color: Color(0xFFE89718),
-            action: 'Review variance',
           ),
           _OperationalRecord(
             title: 'Statutory deductions reconciled',
@@ -4791,7 +4781,6 @@ class LeadershipPayrollPage extends StatelessWidget {
             updated: 'Updated today, 08:55 AM',
             status: 'Completed',
             color: _green,
-            action: 'View register',
           ),
         ],
       );
@@ -4819,7 +4808,6 @@ class LeadershipStockPurchasePage extends StatelessWidget {
             updated: 'Updated today, 10:05 AM',
             status: 'Approval due',
             color: SchoolBrand.primary,
-            action: 'Compare quotes',
           ),
           _OperationalRecord(
             title: 'A4 paper below reorder level',
@@ -4828,7 +4816,6 @@ class LeadershipStockPurchasePage extends StatelessWidget {
             updated: 'Stock checked today, 09:20 AM',
             status: 'Low stock',
             color: Color(0xFFE89718),
-            action: 'Create purchase',
           ),
           _OperationalRecord(
             title: 'Classroom projector purchase',
@@ -4837,7 +4824,6 @@ class LeadershipStockPurchasePage extends StatelessWidget {
             updated: 'Updated today, 08:48 AM',
             status: 'Ordered',
             color: _green,
-            action: 'Track order',
           ),
         ],
       );
@@ -4865,7 +4851,6 @@ class LeadershipSafetyVisitorsPage extends StatelessWidget {
             updated: 'Flagged 12 min ago',
             status: 'Check required',
             color: Color(0xFFE89718),
-            action: 'Contact security',
           ),
           _OperationalRecord(
             title: 'Morning gate safety check completed',
@@ -4874,7 +4859,6 @@ class LeadershipSafetyVisitorsPage extends StatelessWidget {
             updated: 'Completed today, 08:15 AM',
             status: 'Completed',
             color: _green,
-            action: 'View checklist',
           ),
           _OperationalRecord(
             title: 'Fire equipment inspection',
@@ -4883,7 +4867,6 @@ class LeadershipSafetyVisitorsPage extends StatelessWidget {
             updated: 'Updated yesterday, 04:30 PM',
             status: 'Compliant',
             color: _green,
-            action: 'View certificate',
           ),
         ],
       );
@@ -4904,7 +4887,6 @@ class _OperationalRecord {
     required this.updated,
     required this.status,
     required this.color,
-    required this.action,
   });
   final String title;
   final String detail;
@@ -4912,7 +4894,6 @@ class _OperationalRecord {
   final String updated;
   final String status;
   final Color color;
-  final String action;
 }
 
 class _OperationalDashboardPage extends StatelessWidget {
@@ -4968,6 +4949,7 @@ class _OperationalDashboardPage extends StatelessWidget {
                 style: TextStyle(fontSize: 11.5, color: _muted)),
             const SizedBox(height: 10),
             ...records.map((record) => _OperationalRecordCard(record: record)),
+            const SavedRecordsSection(area: 'director_operations'),
           ],
         ),
       );
@@ -5004,11 +4986,7 @@ class _OperationalRecordCard extends StatelessWidget {
                 child: Text('${record.owner}\n${record.updated}',
                     style: const TextStyle(
                         fontSize: 11, height: 1.4, color: _muted))),
-            TextButton(
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('${record.action} opened.'))),
-              child: Text(record.action),
-            ),
+            NoteButton(area: 'director_operations', about: record.title),
           ]),
         ]),
       );
@@ -5051,7 +5029,17 @@ class LeadershipServiceEscalationsPage extends StatefulWidget {
 
 class _LeadershipServiceEscalationsPageState
     extends State<LeadershipServiceEscalationsPage> {
-  final resolved = <String>{};
+  Set<String> resolved = {};
+
+  Future<void> _resolve(_ServiceEscalation ticket) async {
+    final done = await askAndSaveRecord(context,
+        area: 'escalations',
+        title: '${ticket.id} · ${ticket.title}',
+        noteLabel: 'How was it solved?',
+        button: 'Mark resolved',
+        status: 'Resolved');
+    if (done != null && mounted) setState(() => resolved = {...resolved, ticket.id});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -5101,14 +5089,20 @@ class _LeadershipServiceEscalationsPageState
                     'There are no parent service cases awaiting leadership review.'),
           ...openTickets.map((ticket) => _ServiceEscalationCard(
                 ticket: ticket,
-                onResolve: () => setState(() => resolved.add(ticket.id)),
+                onResolve: () => _resolve(ticket),
               )),
-          if (resolved.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('${resolved.length} resolved in this review',
-                style: const TextStyle(
-                    color: _green, fontSize: 12, fontWeight: FontWeight.w800)),
-          ],
+          SavedRecordsSection(
+              key: ValueKey(resolved.length),
+              area: 'escalations',
+              onLoaded: (rows) {
+                final ids = {
+                  for (final r in rows)
+                    if (r.status == 'Resolved') r.title.split(' · ').first
+                };
+                if (ids.difference(resolved).isNotEmpty) {
+                  setState(() => resolved = ids);
+                }
+              }),
         ],
       ),
     );
@@ -5265,26 +5259,19 @@ class _ServiceEscalationCard extends StatelessWidget {
                       fontSize: 11.5,
                       height: 1.4,
                       fontWeight: FontWeight.w700))),
-          PopupMenuButton<String>(
-            tooltip: 'Case actions',
-            onSelected: (action) => ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('$action opened for ${ticket.id}.'))),
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                  value: 'Parent conversation',
-                  child: Text('View conversation')),
-              PopupMenuItem(value: 'Call parent', child: Text('Call parent')),
-              PopupMenuItem(
-                  value: 'Secure response', child: Text('Send response')),
-              PopupMenuItem(
-                  value: 'Reassignment', child: Text('Reassign owner')),
-            ],
-          ),
           FilledButton.icon(
               onPressed: onResolve,
               icon: const Icon(Icons.task_alt_rounded, size: 16),
               label: const Text('Mark resolved')),
         ]),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: NoteButton(
+              area: 'escalations',
+              about: '${ticket.id} · ${ticket.title}',
+              noteLabel: 'For example: called the parent, gave it to someone'),
+        ),
       ]),
     );
   }

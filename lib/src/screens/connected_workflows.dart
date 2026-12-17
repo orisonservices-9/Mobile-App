@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../data/orison_repository.dart';
 import '../models/connected_models.dart';
 import '../models/models.dart';
+import '../models/teacher_models.dart';
 import '../services/offline_service.dart';
 
 /// Screens that complete a workflow started by another role:
@@ -43,6 +44,7 @@ void _toast(BuildContext context, String message) => ScaffoldMessenger.of(
 /// Shared scaffold: title, pull-to-refresh list, friendly empty state.
 class _WorkflowPage<T> extends StatefulWidget {
   const _WorkflowPage({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.icon,
@@ -243,9 +245,15 @@ class _StatusPill extends StatelessWidget {
         'Resolved' ||
         'Released' ||
         'Booked' ||
-        'Active' =>
+        'Active' ||
+        'Paid' ||
+        'On time' ||
+        'In school' ||
+        'Arrived' ||
+        'Left' ||
+        'Closed' =>
           _green,
-        'Rejected' || 'Refused' => _red,
+        'Rejected' || 'Refused' || 'Late' || 'Absent' => _red,
         _ => _amber,
       };
 
@@ -289,6 +297,20 @@ Future<String?> _askText(BuildContext context,
 }
 
 /* ======================= Teacher: student leave ======================= */
+Future<void> _decideLeave(
+    BuildContext context, String id, String decision, String note) async {
+  String message;
+  try {
+    await _repo(context).decideStudentLeave(id, decision, note: note);
+    message = 'Leave ${decision.toLowerCase()} · parent notified';
+  } on StateError catch (error) {
+    message = error.message;
+  } catch (_) {
+    message = 'Could not save. Please try again.';
+  }
+  if (context.mounted) _toast(context, message);
+}
+
 class TeacherStudentLeavePage extends StatelessWidget {
   const TeacherStudentLeavePage({super.key});
 
@@ -296,7 +318,7 @@ class TeacherStudentLeavePage extends StatelessWidget {
   Widget build(BuildContext context) => _WorkflowPage<LeaveRequest>(
         title: tr('Student leave requests'),
         subtitle:
-            'Approve or reject leave applied by parents. Approved days show as "On Leave" in attendance.',
+            'Approve or reject leave applied by parents. Approved days show as "Leave" in attendance.',
         icon: Icons.event_busy_rounded,
         emptyTitle: 'No leave requests',
         emptyText:
@@ -305,13 +327,12 @@ class TeacherStudentLeavePage extends StatelessWidget {
         itemBuilder: (context, item, reload) {
           final pending =
               item.status == 'Pending' || item.status == 'Submitted';
-          final days = item.to.difference(item.from).inDays + 1;
           return _Card(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
-                  child: Text('${item.type} · $days day${days == 1 ? '' : 's'}',
+                  child: Text('${item.type} · ${item.daysLabel}',
                       style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -326,6 +347,11 @@ class TeacherStudentLeavePage extends StatelessWidget {
               const SizedBox(height: 8),
               Text(item.description,
                   style: const TextStyle(fontSize: 14, height: 1.4)),
+              if (item.reviewNote.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text('Reason: ${item.reviewNote}',
+                    style: const TextStyle(fontSize: 13, color: _muted)),
+              ],
               if (item.attachmentName != null) ...[
                 const SizedBox(height: 6),
                 Row(children: [
@@ -346,11 +372,15 @@ class TeacherStudentLeavePage extends StatelessWidget {
                           foregroundColor: _red,
                           minimumSize: const Size.fromHeight(46)),
                       onPressed: () async {
-                        await _repo(context)
-                            .decideStudentLeave(item.id, 'Rejected');
-                        if (context.mounted) {
-                          _toast(context, 'Leave rejected · parent notified');
+                        final note = await _askText(context,
+                            title: 'Reject this leave?',
+                            label: 'Reason (the parent will see this)');
+                        if (note == null || !context.mounted) return;
+                        if (note.trim().isEmpty) {
+                          _toast(context, 'Write why the leave is rejected.');
+                          return;
                         }
+                        await _decideLeave(context, item.id, 'Rejected', note);
                         reload();
                       },
                       child: Text(tr('Reject')),
@@ -363,11 +393,7 @@ class TeacherStudentLeavePage extends StatelessWidget {
                           backgroundColor: _green,
                           minimumSize: const Size.fromHeight(46)),
                       onPressed: () async {
-                        await _repo(context)
-                            .decideStudentLeave(item.id, 'Approved');
-                        if (context.mounted) {
-                          _toast(context, 'Leave approved · parent notified');
-                        }
+                        await _decideLeave(context, item.id, 'Approved', '');
                         reload();
                       },
                       child: Text(tr('Approve')),
@@ -632,9 +658,29 @@ class _GateLogSummary extends StatelessWidget {
 }
 
 /* ============================ Class diary ============================= */
+String _classLabelOf(TeacherClass c) {
+  final name = c.className.trim();
+  final section = c.section.trim();
+  final cls = name.toLowerCase().startsWith('class') ? name : 'Class $name';
+  if (section.isEmpty) return cls;
+  return '$cls · ${section.toLowerCase().startsWith('section') ? section : 'Section $section'}';
+}
+
+String _dayLabel(DateTime d) {
+  final today = DateTime.now();
+  final a = DateTime(d.year, d.month, d.day);
+  final b = DateTime(today.year, today.month, today.day);
+  final diff = b.difference(a).inDays;
+  if (diff == 0) return 'Today';
+  if (diff == 1) return 'Yesterday';
+  return _date(d);
+}
+
 class TeacherClassDiaryPage extends StatefulWidget {
-  const TeacherClassDiaryPage({required this.teacherName, super.key});
+  const TeacherClassDiaryPage(
+      {required this.teacherName, this.classes = const [], super.key});
   final String teacherName;
+  final List<TeacherClass> classes;
 
   @override
   State<TeacherClassDiaryPage> createState() => _TeacherClassDiaryPageState();
@@ -642,6 +688,10 @@ class TeacherClassDiaryPage extends StatefulWidget {
 
 class _TeacherClassDiaryPageState extends State<TeacherClassDiaryPage> {
   final changed = ValueNotifier<int>(0);
+  String? classFilter;
+
+  /// Bumped after each post so the list starts a fresh load (the new entry shows at the top).
+  int version = 0;
 
   @override
   void dispose() {
@@ -649,38 +699,282 @@ class _TeacherClassDiaryPageState extends State<TeacherClassDiaryPage> {
     super.dispose();
   }
 
+  Future<void> _write(BuildContext context) async {
+    final draft = await showModalBottomSheet<_DiaryDraft>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _DiaryForm(classes: widget.classes),
+    );
+    if (draft == null || !context.mounted) return;
+    if (OfflineService.isOffline) {
+      await OfflineService.instance.queueDiary(
+          draft.subject, draft.taught, widget.teacherName,
+          classLabel: draft.classLabel,
+          forDate: draft.date,
+          homework: draft.homework,
+          parentNote: draft.parentNote);
+      if (context.mounted) {
+        _toast(context, 'Saved offline. It will be sent when you are back online.');
+      }
+      return;
+    }
+    await _repo(context).postClassDiary(
+        subject: draft.subject,
+        text: draft.taught,
+        postedBy: widget.teacherName,
+        classLabel: draft.classLabel,
+        forDate: draft.date,
+        homework: draft.homework,
+        parentNote: draft.parentNote);
+    if (mounted) setState(() => version++);
+    changed.value++;
+    if (context.mounted) {
+      _toast(context, 'Shared with parents of ${draft.classLabel}');
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => _WorkflowPage<DiaryEntry>(
-        title: tr('Class diary'),
-        subtitle:
-            'What was taught today and what to revise. Parents read this in the Parent app.',
-        icon: Icons.menu_book_rounded,
-        emptyTitle: 'No diary entries yet',
-        load: (repo) => repo.loadClassDiary(),
-        reloadSignal: changed,
-        itemBuilder: (context, entry, _) => _DiaryCard(entry: entry),
-        floatingAction: (context, reload) => FloatingActionButton.extended(
-          onPressed: () async {
-            final text = await _askText(context,
-                title: 'Today\'s diary · Physics',
-                label: 'What was covered, what to revise');
-            if (text == null || text.isEmpty || !context.mounted) return;
-            if (OfflineService.isOffline) {
-              await OfflineService.instance
-                  .queueDiary('Physics', text, widget.teacherName);
-              if (context.mounted) {
-                _toast(context,
-                    'Saved offline. It will be sent when you are back online.');
-              }
-              return;
-            }
-            await _repo(context).postClassDiary(
-                subject: 'Physics', text: text, postedBy: widget.teacherName);
-            changed.value++;
-            if (context.mounted) _toast(context, 'Diary shared with parents');
-          },
-          icon: const Icon(Icons.edit_note_rounded),
-          label: Text(tr('Write diary')),
+  Widget build(BuildContext context) {
+    final labels = widget.classes.map(_classLabelOf).toSet().toList();
+    return _WorkflowPage<DiaryEntry>(
+      key: ValueKey('$classFilter#$version'),
+      title: tr('Class diary'),
+      subtitle:
+          'What you taught, what to do at home, and a note for parents. Parents read it in the Parent app.',
+      icon: Icons.menu_book_rounded,
+      emptyTitle: 'No diary entries yet',
+      emptyText: 'Tap "Write diary" after a class to share it with parents.',
+      load: (repo) async {
+        final all = await repo.loadClassDiary();
+        return classFilter == null
+            ? all
+            : all.where((e) => e.classLabel == classFilter).toList();
+      },
+      reloadSignal: changed,
+      header: labels.length < 2
+          ? null
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                      label: const Text('All classes'),
+                      selected: classFilter == null,
+                      onSelected: (_) => setState(() => classFilter = null)),
+                ),
+                ...labels.map((l) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                          label: Text(l),
+                          selected: classFilter == l,
+                          onSelected: (_) => setState(() => classFilter = l)),
+                    )),
+              ]),
+            ),
+      itemBuilder: (context, entry, _) =>
+          _DiaryCard(entry: entry, forTeacher: true),
+      floatingAction: (context, reload) => FloatingActionButton.extended(
+        onPressed: () => _write(context),
+        icon: const Icon(Icons.edit_note_rounded),
+        label: Text(tr('Write diary')),
+      ),
+    );
+  }
+}
+
+class _DiaryDraft {
+  const _DiaryDraft(
+      {required this.classLabel,
+      required this.subject,
+      required this.date,
+      required this.taught,
+      required this.homework,
+      required this.parentNote});
+  final String classLabel;
+  final String subject;
+  final DateTime date;
+  final String taught;
+  final String homework;
+  final String parentNote;
+}
+
+class _DiaryForm extends StatefulWidget {
+  const _DiaryForm({required this.classes});
+  final List<TeacherClass> classes;
+
+  @override
+  State<_DiaryForm> createState() => _DiaryFormState();
+}
+
+class _DiaryFormState extends State<_DiaryForm> {
+  int classIndex = 0;
+  String? subject;
+  DateTime date = DateTime.now();
+  final classText = TextEditingController();
+  final subjectText = TextEditingController();
+  final taught = TextEditingController();
+  final homework = TextEditingController();
+  final note = TextEditingController();
+  String? error;
+
+  bool get hasClasses => widget.classes.isNotEmpty;
+  List<String> get subjects =>
+      hasClasses ? widget.classes[classIndex].subjects : const [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (subjects.isNotEmpty) subject = subjects.first;
+  }
+
+  @override
+  void dispose() {
+    for (final c in [classText, subjectText, taught, homework, note]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  InputDecoration _box(String label, {String? hint}) => InputDecoration(
+        labelText: label,
+        hintText: hint,
+        border: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12))),
+        isDense: true,
+      );
+
+  void _submit() {
+    final classLabel =
+        hasClasses ? _classLabelOf(widget.classes[classIndex]) : classText.text.trim();
+    final subj = (subjects.isNotEmpty ? subject : subjectText.text.trim()) ?? '';
+    if (classLabel.isEmpty || subj.isEmpty) {
+      setState(() => error = 'Choose the class and subject.');
+      return;
+    }
+    if (taught.text.trim().length < 5) {
+      setState(() => error = 'Write what was taught (a line is enough).');
+      return;
+    }
+    Navigator.of(context).pop(_DiaryDraft(
+        classLabel: classLabel,
+        subject: subj,
+        date: date,
+        taught: taught.text.trim(),
+        homework: homework.text.trim(),
+        parentNote: note.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+        child: SingleChildScrollView(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Write class diary',
+                    style: TextStyle(
+                        fontSize: 19, fontWeight: FontWeight.w800, color: _ink)),
+                const SizedBox(height: 4),
+                const Text('Parents of this class see it in the Parent app.',
+                    style: TextStyle(fontSize: 13.5, color: _muted)),
+                const SizedBox(height: 16),
+                if (hasClasses)
+                  DropdownButtonFormField<int>(
+                    initialValue: classIndex,
+                    isExpanded: true,
+                    decoration: _box('Class'),
+                    items: [
+                      for (var i = 0; i < widget.classes.length; i++)
+                        DropdownMenuItem(
+                            value: i,
+                            child: Text(_classLabelOf(widget.classes[i]),
+                                overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (v) => setState(() {
+                      classIndex = v ?? 0;
+                      subject = subjects.isNotEmpty ? subjects.first : null;
+                    }),
+                  )
+                else
+                  TextField(controller: classText, decoration: _box('Class', hint: 'e.g. Class 6 · Section A')),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                    child: subjects.isNotEmpty
+                        ? DropdownButtonFormField<String>(
+                            key: ValueKey(classIndex),
+                            initialValue: subject,
+                            isExpanded: true,
+                            decoration: _box('Subject'),
+                            items: subjects
+                                .map((s) => DropdownMenuItem(
+                                    value: s,
+                                    child: Text(s, overflow: TextOverflow.ellipsis)))
+                                .toList(),
+                            onChanged: (v) => setState(() => subject = v),
+                          )
+                        : TextField(controller: subjectText, decoration: _box('Subject')),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12))),
+                    onPressed: () async {
+                      final now = DateTime.now();
+                      final picked = await showDatePicker(
+                          context: context,
+                          initialDate: date,
+                          firstDate: now.subtract(const Duration(days: 14)),
+                          lastDate: now);
+                      if (picked != null) setState(() => date = picked);
+                    },
+                    icon: const Icon(Icons.event_rounded, size: 18),
+                    label: Text(_dayLabel(date)),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+                TextField(
+                    controller: taught,
+                    minLines: 2,
+                    maxLines: 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: _box('What was taught today',
+                        hint: 'e.g. Chapter 7 Fractions, examples 1–4')),
+                const SizedBox(height: 12),
+                TextField(
+                    controller: homework,
+                    minLines: 1,
+                    maxLines: 3,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: _box('At home: revise / homework (optional)',
+                        hint: 'e.g. Exercise 7.2, questions 1–5')),
+                const SizedBox(height: 12),
+                TextField(
+                    controller: note,
+                    minLines: 1,
+                    maxLines: 3,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: _box('Note for parents (optional)',
+                        hint: 'e.g. Class test on Friday')),
+                if (error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(error!, style: const TextStyle(color: _red, fontSize: 13.5)),
+                ],
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  onPressed: _submit,
+                  icon: const Icon(Icons.send_rounded),
+                  label: const Text('Share with parents'),
+                ),
+              ]),
         ),
       );
 }
@@ -692,7 +986,7 @@ class ParentClassDiaryPage extends StatelessWidget {
   Widget build(BuildContext context) => _WorkflowPage<DiaryEntry>(
         title: tr('Class diary'),
         subtitle:
-            'Daily notes from your child\'s teachers: topics covered and what to revise at home.',
+            'What your child\'s teachers covered each day, what to do at home, and notes for you.',
         icon: Icons.menu_book_rounded,
         emptyTitle: 'No diary notes yet',
         emptyText: 'Teachers\' daily notes will appear here.',
@@ -702,8 +996,30 @@ class ParentClassDiaryPage extends StatelessWidget {
 }
 
 class _DiaryCard extends StatelessWidget {
-  const _DiaryCard({required this.entry});
+  const _DiaryCard({required this.entry, this.forTeacher = false});
   final DiaryEntry entry;
+  final bool forTeacher;
+
+  Widget _box(IconData icon, String title, String text, Color tint) => Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+            color: tint.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: tint.withValues(alpha: 0.25))),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 18, color: tint),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(
+                  text: '$title  ',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: tint)),
+              TextSpan(text: text, style: const TextStyle(color: _ink)),
+            ]), style: const TextStyle(fontSize: 14, height: 1.4)),
+          ),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) => _Card(
@@ -714,15 +1030,19 @@ class _DiaryCard extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w800, color: _ink)),
             ),
-            Text(_date(entry.postedAt),
-                style: const TextStyle(fontSize: 13, color: _muted)),
+            Text(_dayLabel(entry.day),
+                style: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700, color: _muted)),
           ]),
-          const SizedBox(height: 6),
-          Text(entry.text,
-              style: const TextStyle(fontSize: 14.5, height: 1.45)),
+          const SizedBox(height: 2),
+          Text(forTeacher ? entry.classLabel : '${entry.postedBy} · ${entry.classLabel}',
+              style: const TextStyle(fontSize: 12.5, color: _muted)),
           const SizedBox(height: 8),
-          Text('${entry.postedBy} · ${entry.classLabel}',
-              style: const TextStyle(fontSize: 13, color: _muted)),
+          Text(entry.text, style: const TextStyle(fontSize: 14.5, height: 1.45, color: _ink)),
+          if (entry.homework.isNotEmpty)
+            _box(Icons.home_work_rounded, 'At home', entry.homework, _green),
+          if (entry.parentNote.isNotEmpty)
+            _box(Icons.campaign_rounded, 'Note for parents', entry.parentNote, _amber),
         ]),
       );
 }
@@ -1840,6 +2160,553 @@ class _PaymentProofFormState extends State<_PaymentProofForm> {
                   onPressed: _busy ? null : _submit,
                   child: Text(_busy ? 'Sending…' : 'Send to accounts office')),
             ),
+          ]),
+        ),
+      );
+}
+
+
+/* ===================== Staff self-service (Teacher app) ===================== */
+
+final _inr = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+
+class _Section extends StatelessWidget {
+  const _Section(this.title, [this.subtitle = '']);
+  final String title;
+  final String subtitle;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _ink)),
+          if (subtitle.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(subtitle, style: const TextStyle(fontSize: 13, color: _muted, height: 1.35)),
+          ],
+        ]),
+      );
+}
+
+Widget _kv(String k, String v, {bool bold = false, Color? color}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(children: [
+        Expanded(child: Text(k, style: TextStyle(fontSize: 14, color: bold ? _ink : _muted, fontWeight: bold ? FontWeight.w800 : FontWeight.w500))),
+        Text(v, style: TextStyle(fontSize: 14, color: color ?? _ink, fontWeight: bold ? FontWeight.w900 : FontWeight.w700)),
+      ]),
+    );
+
+/// My pay: monthly payslips (from HR & Payroll) and salary advances.
+class TeacherMyPayPage extends StatefulWidget {
+  const TeacherMyPayPage({super.key, required this.teacherName});
+  final String teacherName;
+  @override
+  State<TeacherMyPayPage> createState() => _TeacherMyPayPageState();
+}
+
+class _TeacherMyPayPageState extends State<TeacherMyPayPage> {
+  late Future<(List<Payslip>, List<SalaryAdvance>)> future;
+
+  @override
+  void initState() {
+    super.initState();
+    future = _load();
+  }
+
+  Future<(List<Payslip>, List<SalaryAdvance>)> _load() async {
+    final repo = _repo(context);
+    final slips = await repo.loadMyPayslips(widget.teacherName);
+    final advances = await repo.loadMyAdvances(widget.teacherName);
+    return (slips, advances);
+  }
+
+  void _reload() => setState(() => future = _load());
+
+  Future<void> _requestAdvance() async {
+    final draft = await showModalBottomSheet<(double, int, String)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _AdvanceForm(),
+    );
+    if (draft == null || !mounted) return;
+    await _repo(context).requestSalaryAdvance(
+        staffName: widget.teacherName, amount: draft.$1, months: draft.$2, reason: draft.$3);
+    if (!mounted) return;
+    _toast(context, 'Advance request sent to the Principal for approval');
+    _reload();
+  }
+
+  void _openSlip(Payslip p) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Payslip · ${DateFormat('MMMM yyyy').format(p.month)}',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _ink)),
+              const SizedBox(height: 4),
+              Text('${widget.teacherName} · Paid days ${p.paidDays % 1 == 0 ? p.paidDays.toStringAsFixed(0) : p.paidDays} of ${p.workingDays}',
+                  style: const TextStyle(fontSize: 13, color: _muted)),
+              const SizedBox(height: 14),
+              const Text('Earnings', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _ink)),
+              for (final l in p.earnings) _kv(l.label, _inr.format(l.amount)),
+              _kv('Gross pay', _inr.format(p.gross), bold: true),
+              const Divider(height: 24),
+              const Text('Deductions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _ink)),
+              for (final l in p.deductions) _kv(l.label, '− ${_inr.format(l.amount)}', color: _red),
+              _kv('Total deductions', '− ${_inr.format(p.totalDeductions)}', bold: true, color: _red),
+              const Divider(height: 24),
+              _kv('Net pay', _inr.format(p.net), bold: true, color: _green),
+              if (p.paidOn != null) _kv('Paid on', '${_date(p.paidOn!)} · ${p.bankRef}'),
+              const SizedBox(height: 12),
+              const Text('This payslip comes from HR & Payroll. For a printed copy, ask the accounts office.',
+                  style: TextStyle(fontSize: 12.5, color: _muted, height: 1.4)),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(tr('My pay'))),
+        body: RefreshIndicator(
+          onRefresh: () async => _reload(),
+          child: FutureBuilder<(List<Payslip>, List<SalaryAdvance>)>(
+            future: future,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snap.hasError || snap.data == null) {
+                return _Empty(icon: Icons.cloud_off_rounded, title: tr('Could not load'), text: 'Pull down to try again.');
+              }
+              final (slips, advances) = snap.data!;
+              final active = advances.where((a) => a.status == 'Active').toList();
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                children: [
+                  const _Intro(
+                      title: 'My pay',
+                      subtitle: 'Monthly payslips and salary advances, from the school\'s HR & Payroll.',
+                      icon: Icons.account_balance_wallet_rounded),
+                  const _Section('Payslips', 'Tap a month to see the full breakdown.'),
+                  if (slips.isEmpty)
+                    const _Empty(icon: Icons.receipt_long_rounded, title: 'No payslips yet')
+                  else
+                    for (final p in slips)
+                      InkWell(
+                        onTap: () => _openSlip(p),
+                        borderRadius: BorderRadius.circular(18),
+                        child: _Card(
+                          child: Row(children: [
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(DateFormat('MMMM yyyy').format(p.month),
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _ink)),
+                                const SizedBox(height: 3),
+                                Text('Gross ${_inr.format(p.gross)} · Deductions ${_inr.format(p.totalDeductions)}',
+                                    style: const TextStyle(fontSize: 13, color: _muted)),
+                              ]),
+                            ),
+                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              Text(_inr.format(p.net),
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _ink)),
+                              const SizedBox(height: 4),
+                              _StatusPill(p.status),
+                            ]),
+                          ]),
+                        ),
+                      ),
+                  _Section('Salary advances',
+                      active.isEmpty ? 'No advance is being recovered now.' : 'Recovered from your salary every month.'),
+                  for (final a in advances)
+                    _Card(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(
+                              child: Text(_inr.format(a.amount),
+                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _ink))),
+                          _StatusPill(a.status),
+                        ]),
+                        const SizedBox(height: 4),
+                        Text(a.reason, style: const TextStyle(fontSize: 14, color: _ink, height: 1.35)),
+                        const SizedBox(height: 8),
+                        if (a.status == 'Active') ...[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(
+                                value: a.amount == 0 ? 0 : a.recovered / a.amount,
+                                minHeight: 8,
+                                backgroundColor: const Color(0xFFEFF2F7),
+                                color: _green),
+                          ),
+                          const SizedBox(height: 8),
+                          _kv('Recovered so far', _inr.format(a.recovered)),
+                          _kv('Balance', _inr.format(a.balance), bold: true),
+                          _kv('Monthly deduction', _inr.format(a.monthly)),
+                        ] else ...[
+                          _kv('Repay over', '${a.months} months · ${_inr.format(a.monthly)} a month'),
+                          _kv('Requested', _date(a.requestedOn)),
+                          if (a.note.isNotEmpty)
+                            Text(a.note, style: const TextStyle(fontSize: 13, color: _muted, height: 1.35)),
+                        ],
+                      ]),
+                    ),
+                  const SizedBox(height: 6),
+                  FilledButton.icon(
+                    onPressed: _requestAdvance,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Request a salary advance'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+}
+
+class _AdvanceForm extends StatefulWidget {
+  const _AdvanceForm();
+  @override
+  State<_AdvanceForm> createState() => _AdvanceFormState();
+}
+
+class _AdvanceFormState extends State<_AdvanceForm> {
+  final amount = TextEditingController();
+  final reason = TextEditingController();
+  int months = 6;
+
+  @override
+  void dispose() {
+    amount.dispose();
+    reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = double.tryParse(amount.text.replaceAll(',', '')) ?? 0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          const Text('Request a salary advance', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _ink)),
+          const SizedBox(height: 4),
+          const Text('The Principal approves it, then it is recovered from your salary.', style: TextStyle(fontSize: 13, color: _muted)),
+          const SizedBox(height: 16),
+          TextField(
+            controller: amount,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(labelText: 'Amount (₹)', border: OutlineInputBorder()),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            initialValue: months,
+            decoration: const InputDecoration(labelText: 'Repay over', border: OutlineInputBorder()),
+            items: [for (final m in [1, 2, 3, 4, 6, 8, 10, 12]) DropdownMenuItem(value: m, child: Text('$m month${m == 1 ? '' : 's'}'))],
+            onChanged: (v) => setState(() => months = v ?? months),
+          ),
+          if (value > 0) ...[
+            const SizedBox(height: 6),
+            Text('About ${_inr.format((value / months).ceil())} will be deducted each month.',
+                style: const TextStyle(fontSize: 13, color: _muted)),
+          ],
+          const SizedBox(height: 12),
+          TextField(
+            controller: reason,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Reason', border: OutlineInputBorder()),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            onPressed: () {
+              if (value < 500) return _toast(context, 'Enter an amount of at least ₹500');
+              if (reason.text.trim().length < 5) return _toast(context, 'Write a short reason');
+              Navigator.pop(context, (value, months, reason.text.trim()));
+            },
+            child: const Text('Send for approval'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// My attendance: the teacher's own biometric punches, with late marks and a way to ask for a correction.
+class TeacherMyAttendancePage extends StatefulWidget {
+  const TeacherMyAttendancePage({super.key, required this.teacherName});
+  final String teacherName;
+  @override
+  State<TeacherMyAttendancePage> createState() => _TeacherMyAttendancePageState();
+}
+
+class _TeacherMyAttendancePageState extends State<TeacherMyAttendancePage> {
+  late Future<List<PunchDay>> future = _repo(context).loadMyPunches(widget.teacherName);
+  final asked = <DateTime>{};
+
+  Future<void> _askCorrection(PunchDay d) async {
+    final why = await _askText(context,
+        title: 'Ask for a correction', label: 'What happened? (for example, the device did not read my finger)');
+    if (why == null || why.trim().isEmpty || !mounted) return;
+    await _repo(context).raiseStaffRequest(
+        staffName: widget.teacherName,
+        type: 'Attendance correction',
+        title: 'Correct late mark on ${_date(d.date)} (in at ${_time(d.inTime!)})',
+        details: why.trim());
+    if (!mounted) return;
+    setState(() => asked.add(d.date));
+    _toast(context, 'Correction request sent to the Principal');
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(tr('My attendance'))),
+        body: FutureBuilder<List<PunchDay>>(
+          future: future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+            final days = snap.data ?? const <PunchDay>[];
+            final late = days.where((d) => d.status == 'Late').toList();
+            final onTime = days.where((d) => d.status == 'On time' || d.status == 'In school').length;
+            final leave = days.where((d) => d.status == 'On leave').length;
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+              children: [
+                const _Intro(
+                    title: 'My attendance',
+                    subtitle: 'From the school\'s biometric device. Shift starts 8:30 AM, with 10 minutes\' grace.',
+                    icon: Icons.fingerprint_rounded),
+                const SizedBox(height: 14),
+                Row(children: [
+                  _Count('On time', onTime, _green),
+                  const SizedBox(width: 10),
+                  _Count('Late', late.length, _red),
+                  const SizedBox(width: 10),
+                  _Count('On leave', leave, _amber),
+                ]),
+                if (late.isNotEmpty) ...[
+                  const _Section('Late alerts', 'If a late mark is wrong, ask the Principal to correct it.'),
+                  for (final d in late)
+                    _Card(
+                      child: Row(children: [
+                        const Icon(Icons.schedule_rounded, color: _red),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Late on ${_date(d.date)}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink)),
+                            Text('In at ${_time(d.inTime!)} · ${d.lateMinutes} min after 8:30 AM',
+                                style: const TextStyle(fontSize: 13, color: _muted)),
+                          ]),
+                        ),
+                        asked.contains(d.date)
+                            ? const _StatusPill('Pending')
+                            : TextButton(onPressed: () => _askCorrection(d), child: const Text('Correct')),
+                      ]),
+                    ),
+                ],
+                const _Section('Last two weeks'),
+                for (final d in days)
+                  _Card(
+                    child: Row(children: [
+                      SizedBox(
+                        width: 104,
+                        child: Text(_date(d.date),
+                            maxLines: 1, softWrap: false, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: _ink)),
+                      ),
+                      Expanded(
+                        child: Text(
+                          d.inTime == null
+                              ? (d.status == 'Holiday' ? 'Sunday' : 'No punch')
+                              : '${_time(d.inTime!)} → ${d.outTime == null ? 'not out yet' : _time(d.outTime!)}',
+                          style: const TextStyle(fontSize: 13.5, color: _muted),
+                        ),
+                      ),
+                      _StatusPill(d.status),
+                    ]),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+}
+
+/// Requests a teacher raises for the Director (same as website Approvals → Raise a request).
+class TeacherRequestsPage extends StatefulWidget {
+  const TeacherRequestsPage({super.key, required this.teacherName});
+  final String teacherName;
+  @override
+  State<TeacherRequestsPage> createState() => _TeacherRequestsPageState();
+}
+
+class _TeacherRequestsPageState extends State<TeacherRequestsPage> {
+  /// Bumped after each new request so the list loads again with it at the top.
+  int version = 0;
+
+  Future<void> _raise() async {
+    final draft = await showModalBottomSheet<(String, String, String, double?)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _RequestForm(),
+    );
+    if (draft == null || !mounted) return;
+    await _repo(context).raiseStaffRequest(
+        staffName: widget.teacherName, type: draft.$1, title: draft.$2, details: draft.$3, amount: draft.$4);
+    if (!mounted) return;
+    setState(() => version++);
+    _toast(context, 'Request sent to the Principal');
+  }
+
+  @override
+  Widget build(BuildContext context) => _WorkflowPage<StaffRequest>(
+        key: ValueKey(version),
+        title: tr('My requests'),
+        subtitle: 'Ask the Principal for supplies, an event, a correction or anything else. You see the decision here.',
+        icon: Icons.outbox_rounded,
+        load: (repo) => repo.loadMyRequests(widget.teacherName),
+        emptyTitle: 'No requests yet',
+        emptyText: 'Tap "Raise a request" to send one.',
+        floatingAction: (context, reload) => FloatingActionButton.extended(
+          onPressed: _raise,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Raise a request'),
+        ),
+        itemBuilder: (context, r, reload) => _Card(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(r.type, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _muted))),
+              _StatusPill(r.status),
+            ]),
+            const SizedBox(height: 6),
+            Text(r.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _ink)),
+            const SizedBox(height: 4),
+            Text(r.details, style: const TextStyle(fontSize: 14, color: _ink, height: 1.35)),
+            const SizedBox(height: 8),
+            Text('${_date(r.raisedOn)}${r.amount != null ? ' · ${_inr.format(r.amount)}' : ''}',
+                style: const TextStyle(fontSize: 12.5, color: _muted)),
+            if (r.decisionNote.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFFF6F7FA), borderRadius: BorderRadius.circular(12)),
+                child: Text('Principal: ${r.decisionNote}', style: const TextStyle(fontSize: 13.5, color: _ink, height: 1.35)),
+              ),
+            ],
+          ]),
+        ),
+      );
+}
+
+const _requestTypes = ['Purchase / supplies', 'Event / activity', 'Training / course', 'Attendance correction', 'Other'];
+
+class _RequestForm extends StatefulWidget {
+  const _RequestForm();
+  @override
+  State<_RequestForm> createState() => _RequestFormState();
+}
+
+class _RequestFormState extends State<_RequestForm> {
+  String type = _requestTypes.first;
+  final title = TextEditingController();
+  final details = TextEditingController();
+  final amount = TextEditingController();
+
+  @override
+  void dispose() {
+    title.dispose();
+    details.dispose();
+    amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            const Text('Raise a request', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _ink)),
+            const SizedBox(height: 4),
+            const Text('It goes to the Principal\'s Approvals. Staff leave has its own page.', style: TextStyle(fontSize: 13, color: _muted)),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: type,
+              decoration: const InputDecoration(labelText: 'Type', border: OutlineInputBorder()),
+              items: [for (final t in _requestTypes) DropdownMenuItem(value: t, child: Text(t))],
+              onChanged: (v) => setState(() => type = v ?? type),
+            ),
+            const SizedBox(height: 12),
+            TextField(controller: title, decoration: const InputDecoration(labelText: 'What do you need?', border: OutlineInputBorder())),
+            const SizedBox(height: 12),
+            TextField(
+                controller: details,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Details and reason', border: OutlineInputBorder())),
+            const SizedBox(height: 12),
+            TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Cost in ₹ (optional)', border: OutlineInputBorder())),
+            const SizedBox(height: 16),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              onPressed: () {
+                if (title.text.trim().length < 4) return _toast(context, 'Write what you need');
+                if (details.text.trim().length < 5) return _toast(context, 'Add a short reason');
+                final cost = double.tryParse(amount.text.replaceAll(',', '').trim());
+                Navigator.pop(context, (type, title.text.trim(), details.text.trim(), cost));
+              },
+              child: const Text('Send to the Principal'),
+            ),
+          ]),
+        ),
+      );
+}
+
+/* =============== Parent: arrived / left school (biometric device) =============== */
+
+class ParentArrivalAlertsPage extends StatelessWidget {
+  const ParentArrivalAlertsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => _WorkflowPage<GateEvent>(
+        title: tr('Arrival alerts'),
+        subtitle: 'You get a notification when your child enters or leaves school through the biometric gate.',
+        icon: Icons.sensor_door_rounded,
+        load: (repo) => repo.loadGateEvents(),
+        emptyTitle: 'No gate records yet',
+        itemBuilder: (context, e, reload) => _Card(
+          child: Row(children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                  color: (e.kind == 'Late' ? _red : _green).withValues(alpha: .1), borderRadius: BorderRadius.circular(12)),
+              child: Icon(e.kind == 'Left' ? Icons.logout_rounded : Icons.login_rounded,
+                  color: e.kind == 'Late' ? _red : _green),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(
+                    e.kind == 'Left'
+                        ? '${e.studentName.split(' ').first} left school'
+                        : e.kind == 'Late'
+                            ? '${e.studentName.split(' ').first} arrived late'
+                            : '${e.studentName.split(' ').first} arrived at school',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink)),
+                Text('${_dayLabel(e.time)} · ${_time(e.time)} · ${e.device}', style: const TextStyle(fontSize: 13, color: _muted)),
+              ]),
+            ),
+            _StatusPill(e.kind == 'Late' ? 'Late' : e.kind),
           ]),
         ),
       );

@@ -167,6 +167,8 @@ class MorePage extends StatelessWidget {
           _MoreModulePage(title: tr('Academics'), child: AcademicsPage())),
       _MoreService(Icons.fact_check_rounded, tr('Attendance'),
           tr('Calendar & trends'), Color(0xFF07966C), AttendancePage()),
+      _MoreService(Icons.sensor_door_rounded, tr('Arrival alerts'),
+          tr('Arrived & left school'), Color(0xFF0F766E), ParentArrivalAlertsPage()),
       _MoreService(Icons.edit_note_rounded, tr('Homework'),
           tr('Track work status'), Color(0xFF5B52D9), HomeworkPage()),
       _MoreService(
